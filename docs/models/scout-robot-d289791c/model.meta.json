@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "name": "Scout Robot",
+  "slug": "model",
+  "generator": "robot",
+  "preset": "medium",
+  "seed": 7,
+  "animation": {
+    "clip": "wave",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.8,
+    "bulk": 0.5,
+    "head_style": "visor",
+    "antenna": 0.6,
+    "primary_color": "#8fa3b8",
+    "accent_color": "#ff8c42",
+    "glow_color": "#59d8ff",
+    "arm_tool": "claws",
+    "leg_style": "biped",
+    "root_motion": false,
+    "animation": "wave"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Scout Robot",
+    "slug": "scout-robot",
+    "generator": "robot",
+    "preset": "medium",
+    "seed": 7,
+    "draco": false,
+    "animation": {
+      "clip": "wave",
+      "fps": 30
+    },
+    "params": {
+      "height": 1.8,
+      "bulk": 0.5,
+      "head_style": "visor",
+      "antenna": 0.6,
+      "primary_color": "#8fa3b8",
+      "accent_color": "#ff8c42",
+      "glow_color": "#59d8ff",
+      "arm_tool": "claws",
+      "leg_style": "biped",
+      "root_motion": false,
+      "animation": "wave"
+    }
+  },
+  "output": {
+    "triangles": 8536,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "Antenna",
+        "triangles": 120
+      },
+      {
+        "name": "AntennaTip",
+        "triangles": 252
+      },
+      {
+        "name": "Backpack",
+        "triangles": 108
+      },
+      {
+        "name": "ChestPlate",
+        "triangles": 108
+      },
+      {
+        "name": "Claw.L.0",
+        "triangles": 120
+      },
+      {
+        "name": "Claw.L.1",
+        "triangles": 120
+      },
+      {
+        "name": "Claw.L.2",
+        "triangles": 120
+      },
+      {
+        "name": "Claw.R.0",
+        "triangles": 120
+      },
+      {
+        "name": "Claw.R.1",
+        "triangles": 120
+      },
+      {
+        "name": "Claw.R.2",
+        "triangles": 120
+      },
+      {
+        "name": "CoreLight",
+        "triangles": 240
+      },
+      {
+        "name": "EarDisc.L",
+        "triangles": 192
+      },
+      {
+        "name": "EarDisc.R",
+        "triangles": 192
+      },
+      {
+        "name": "ElbowJoint.L",
+        "triangles": 352
+      },
+      {
+        "name": "ElbowJoint.R",
+        "triangles": 352
+      },
+      {
+        "name": "Foot.L",
+        "triangles": 108
+      },
+      {
+        "name": "Foot.R",
+        "triangles": 108
+      },
+      {
+        "name": "Forearm.L",
+        "triangles": 240
+      },
+      {
+        "name": "Forearm.R",
+        "triangles": 240
+      },
+      {
+        "name": "Head",
+        "triangles": 560
+      },
+      {
+        "name": "KneeJoint.L",
+        "triangles": 352
+      },
+      {
+        "name": "KneeJoint.R",
+        "triangles": 352
+      },
+      {
+        "name": "MouthGrille",
+        "triangles": 108
+      },
+      {
+        "name": "Palm.L",
+        "triangles": 252
+      },
+      {
+        "name": "Palm.R",
+        "triangles": 252
+      },
+      {
+        "name": "Pelvis",
+        "triangles": 108
+      },
+      {
+        "name": "Shin.L",
+        "triangles": 240
+      },
+      {
+        "name": "Shin.R",
+        "triangles": 240
+      },
+      {
+        "name": "ShoulderJoint.L",
+        "triangles": 396
+      },
+      {
+        "name": "ShoulderJoint.R",
+        "triangles": 396
+      },
+      {
+        "name": "Thigh.L",
+        "triangles": 240
+      },
+      {
+        "name": "Thigh.R",
+        "triangles": 240
+      },
+      {
+        "name": "Torso",
+        "triangles": 880
+      },
+      {
+        "name": "UpperArm.L",
+        "triangles": 240
+      },
+      {
+        "name": "UpperArm.R",
+        "triangles": 240
+      },
+      {
+        "name": "Visor",
+        "triangles": 108
+      }
+    ],
+    "mesh_count": 36,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.R",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "shoulder.L",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L"
+    ],
+    "animations": [
+      "wave"
+    ],
+    "clip": "wave",
+    "frames": 73,
+    "fps": 30,
+    "duration_seconds": 2.4,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

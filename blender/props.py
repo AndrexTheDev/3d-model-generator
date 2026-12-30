@@ -14,6 +14,7 @@ from common import (
     add_bevel,
     assign_material,
     box,
+    create_mesh,
     cone_at,
     ellipsoid,
     limb,
@@ -77,6 +78,17 @@ def build_sword(recipe, cfg):
     blade_len = p["blade_length"]
     blade_w = p["blade_width"]
     curve = p["curve"]
+    # Blade style presets adjust proportions (the curve slider still applies
+    # on top for "curved"; "straight" ignores it, "katana-like" curve baked in).
+    style = p.get("blade_style", "straight")
+    if style == "curved":
+        curve = max(curve, 0.55)
+    elif style == "dagger":
+        blade_len *= 0.45
+        blade_w *= 1.45
+        curve = 0.0
+    else:  # straight
+        curve = 0.0
     grip_len = blade_len * 0.28
     total_len = blade_len + grip_len + blade_len * 0.16
     base_z = 0.0
@@ -412,10 +424,173 @@ def build_rock(recipe, cfg):
     return root
 
 
+# --------------------------------------------------------------------------- #
+# Shield
+# --------------------------------------------------------------------------- #
+
+
+def _shield_outline(shape, n=36):
+    """Unit outline points (x, z) of the shield plate, sampled by angle."""
+    if shape == "round":
+        return [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    half = {
+        "heater": [(0.0, 0.78), (0.45, 0.78), (0.82, 0.72), (0.97, 0.45), (1.0, 0.1),
+                    (0.94, -0.25), (0.78, -0.6), (0.52, -0.9), (0.24, -1.08), (0.0, -1.16)],
+        "kite": [(0.0, 0.85), (0.4, 0.82), (0.68, 0.62), (0.8, 0.3), (0.78, -0.05),
+                  (0.62, -0.5), (0.38, -0.92), (0.16, -1.2), (0.0, -1.32)],
+        "tower": [(0.0, 0.92), (0.5, 0.95), (0.74, 0.88), (0.8, 0.6), (0.8, -0.55),
+                  (0.66, -0.85), (0.3, -1.0), (0.0, -1.04)],
+    }[shape]
+    poly = half + [(-x, z) for x, z in reversed(half[1:-1])]
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        dx, dz = math.cos(a), math.sin(a)
+        best = None
+        for j in range(len(poly)):
+            x1, z1 = poly[j]
+            x2, z2 = poly[(j + 1) % len(poly)]
+            ex, ez = x2 - x1, z2 - z1
+            det = dx * (-ez) - dz * (-ex)
+            if abs(det) < 1e-9:
+                continue
+            tt = (x1 * (-ez) - z1 * (-ex)) / det
+            uu = (dx * z1 - dz * x1) / det
+            if tt > 0 and 0.0 <= uu <= 1.0 and (best is None or tt < best):
+                best = tt
+        r = best if best is not None else 1.0
+        pts.append((dx * r, dz * r))
+    return pts
+
+
+def build_shield(recipe, cfg):
+    p = recipe["params"]
+    seed = recipe["seed"]
+    set_seed(seed)
+    tex_size = cfg["texture"]
+    radial = max(cfg["radial"], 20)
+
+    R = p["size"]
+    curv = p["curvature"]
+    outline = _shield_outline(p["shape"], n=36)
+    min_z = min(z for _, z in outline)
+    cz = -min_z * R + 0.02
+
+    face_mat = make_material("ShieldFace", p["face_color"], roughness=0.38, metallic=0.85,
+                             texture_kind="metal", texture_size=tex_size, seed=seed + 3,
+                             make_normal=tex_size >= 1024)
+    rim_mat = make_material("ShieldRim", p["rim_color"], roughness=0.3, metallic=0.92,
+                            texture_kind="metal", texture_size=max(tex_size // 2, 256), seed=seed + 5)
+    emblem_mat = make_material("ShieldEmblem", p["emblem_color"], roughness=0.45, metallic=0.55,
+                               texture_kind="metal", texture_size=max(tex_size // 2, 256), seed=seed + 7)
+    leather_mat = make_material("ShieldBack", "#4a3220", roughness=0.85, texture_kind="leather",
+                                texture_size=max(tex_size // 2, 256), seed=seed + 9)
+
+    def bulge(tt):
+        return -curv * 0.16 * R * (1.0 - tt * tt)
+
+    rings_t = (0.25, 0.5, 0.75, 0.9, 1.0)
+    thick = 0.035 * R
+    verts, faces, uvs = [], [], []
+    def add_vert(x, y, z):
+        verts.append((x, y, z))
+        uvs.append((x / (2.4 * R) + 0.5, z / (2.6 * R) + 0.42))
+        return len(verts) - 1
+
+    n = len(outline)
+    # Front grid: centre + rings. Front faces -Y.
+    front_centre = add_vert(0, bulge(0.0), cz)
+    front_rings = []
+    for tt in rings_t:
+        ring = [add_vert(x * tt * R, bulge(tt), cz + z * tt * R) for x, z in outline]
+        front_rings.append(ring)
+    for i in range(n):
+        faces.append((front_centre, front_rings[0][i], front_rings[0][(i + 1) % n]))
+    for j in range(len(rings_t) - 1):
+        for i in range(n):
+            a = front_rings[j][i]
+            faces.append((a, front_rings[j + 1][i], front_rings[j + 1][(i + 1) % n], front_rings[j][(i + 1) % n]))
+    # Back grid (flat plate), reversed winding.
+    back_centre = add_vert(0, thick, cz)
+    back_rings = []
+    for tt in rings_t:
+        ring = [add_vert(x * tt * R, thick, cz + z * tt * R) for x, z in outline]
+        back_rings.append(ring)
+    for i in range(n):
+        faces.append((back_centre, back_rings[0][(i + 1) % n], back_rings[0][i]))
+    for j in range(len(rings_t) - 1):
+        for i in range(n):
+            a = back_rings[j][i]
+            faces.append((a, back_rings[j][(i + 1) % n], back_rings[j + 1][(i + 1) % n], back_rings[j + 1][i]))
+    # Side wall between the outline rings.
+    for i in range(n):
+        f0 = front_rings[-1][i]
+        f1 = front_rings[-1][(i + 1) % n]
+        b0 = back_rings[-1][i]
+        b1 = back_rings[-1][(i + 1) % n]
+        faces.append((f0, b0, b1, f1))
+
+    root = _root("ShieldRoot")
+    parts = []
+    plate = create_mesh("ShieldPlate", verts, faces, uvs, face_mat, smooth=True)
+    parts.append(plate)
+
+    # Rim band: outer ring strip sitting just proud of the face.
+    rverts, rfaces, ruvs = [], [], []
+    def r_vert(x, y, z):
+        rverts.append((x, y, z))
+        ruvs.append((x / (2.4 * R) + 0.5, z / (2.6 * R) + 0.42))
+        return len(rverts) - 1
+    rim_rings = []
+    for tt in (0.9, 1.0):
+        rim_rings.append([r_vert(x * tt * R, bulge(tt) - 0.007, cz + z * tt * R) for x, z in outline])
+    for i in range(n):
+        rfaces.append((rim_rings[0][i], rim_rings[1][i], rim_rings[1][(i + 1) % n], rim_rings[0][(i + 1) % n]))
+    rim = create_mesh("ShieldRimBand", rverts, rfaces, ruvs, rim_mat, smooth=True)
+    parts.append(rim)
+
+    y0 = bulge(0.0)
+    if p["emblem"] == "cross":
+        parts.append(box("EmblemV", _v(0, y0 + 0.004, cz), (0.17 * R, 0.016, 0.92 * R), emblem_mat, bevel=0.002))
+        parts.append(box("EmblemH", _v(0, y0 + 0.004, cz + 0.12 * R), (0.66 * R, 0.016, 0.17 * R), emblem_mat, bevel=0.002))
+    elif p["emblem"] == "stripe":
+        parts.append(box("EmblemStripe", _v(0, y0 + 0.004, cz), (1.55 * R, 0.016, 0.24 * R), emblem_mat, bevel=0.002))
+    elif p["emblem"] == "disc":
+        parts.append(ellipsoid("EmblemDisc", _v(0, y0 + 0.004, cz), (0.3 * R, 0.012, 0.3 * R), emblem_mat, seg=20, rings=10))
+
+    if p["boss"] == "dome":
+        parts.append(ellipsoid("Boss", _v(0, y0 - 0.01, cz), (0.23 * R, 0.10 * R, 0.23 * R), rim_mat, seg=18, rings=12))
+    elif p["boss"] == "spike":
+        parts.append(cone_at("BossSpike", _v(0, y0, cz), _v(0, -1, 0), 0.34 * R, 0.085 * R, rim_mat, seg=14))
+
+    # Back grip.
+    parts.append(box("BackGrip", _v(0, thick + 0.02, cz), (0.55 * R, 0.045, 0.09 * R), leather_mat, bevel=0.004))
+
+    for part in parts:
+        parent_object(part, root)
+    root.location = (0, 0, 0)
+
+    clip = recipe["animation"]["clip"]
+    fps = recipe["animation"]["fps"]
+    center_z = cz
+
+    def anim(t):
+        if clip == "spin":
+            return (0, 0, 0.02 * math.sin(2 * math.pi * 2 * t)), (0, 0, 2 * math.pi * t)
+        if clip == "float":
+            return (0, 0, center_z * 0.0 + 0.09 * math.sin(2 * math.pi * t)), (0.12 * math.sin(2 * math.pi * t + 1.0), 0, 0.4 * math.sin(2 * math.pi * 0.5 * t))
+        return (0, 0, 0.015 * math.sin(2 * math.pi * t)), (0.03 * math.sin(2 * math.pi * t), 0, 0.05 * math.sin(2 * math.pi * t + 0.7))
+
+    _animate_root(root, clip, fps, anim)
+    return root
+
+
 def build(recipe, cfg):
     gen = recipe["generator"]
     if gen == "sword":
         return build_sword(recipe, cfg)
     if gen == "tree":
         return build_tree(recipe, cfg)
+    if gen == "shield":
+        return build_shield(recipe, cfg)
     return build_rock(recipe, cfg)

@@ -406,6 +406,21 @@ versions, system-assets pack wiring, and retargeting ModelForge clips onto
 the GameEngine rig (MPFB2 ships bone-mapping CSVs under
 `src/build_utilities/translate_game_engine_to_rigify.csv`).
 
+### 10.11 Shield generator, sword blade styles, complete gallery
+
+New `shield` generator (the 8th): polar-grid plate mesh from a shape
+outline (round/kite/heater/tower sampled by ray-polygon intersection),
+curved front with flat back and side wall, proud rim band, dome/spike boss,
+painted emblem (cross/stripe/disc) and a back grip — object-level
+spin/float/idle animation like the other props, in Blender and in the
+three.js preview. Sword gains `blade_style`: `straight` (curve ignored),
+`curved` (curve baked to at least 0.55) and `dagger` (short, wide,
+straight). The published gallery now covers all 8 generators with 10
+models (Demo Hero, Shadow Rogue, Sky Stag, Archmage, Scout Robot, GT
+Coupe, Knight's Blade, Cherry Tree, Amethyst Cluster, Crusader Shield),
+each generated locally, strict-validated and thumbnailed with Cycles.
+Service-worker cache bumped to `modelforge-v3` for the updated JS.
+
 ## 11. References
 
 - Blender glTF exporter documentation (apply modifiers, animation modes).

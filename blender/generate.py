@@ -80,7 +80,7 @@ def main(argv=None):
     elif gen == "car":
         import car
         car.build(recipe, preset_cfg)
-    elif gen in ("sword", "tree", "rock"):
+    elif gen in ("sword", "tree", "rock", "shield"):
         import props
         props.build(recipe, preset_cfg)
     else:  # pragma: no cover - normalize_recipe already guards this

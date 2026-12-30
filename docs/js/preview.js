@@ -182,6 +182,7 @@ export class ModelPreview {
     else if (generator === "car") built = buildCar(params, cfg);
     else if (generator === "sword") built = buildSword(params, cfg);
     else if (generator === "tree") built = buildTree(params, cfg, seed);
+    else if (generator === "shield") built = buildShield(params, cfg);
     else built = buildRock(params, cfg, seed);
     this.model = built.group;
     this.poseFn = built.pose;
@@ -1066,7 +1067,11 @@ function buildCar(p, cfg) {
 // Sword / tree / rock
 // ===========================================================================
 function buildSword(p, cfg) {
-  const bladeLen = p.blade_length || 1.0, bladeW = p.blade_width || 0.07;
+  let bladeLen = p.blade_length || 1.0, bladeW = p.blade_width || 0.07;
+  let curveAmt = p.curve || 0;
+  if (p.blade_style === "curved") curveAmt = Math.max(curveAmt, 0.55);
+  else if (p.blade_style === "dagger") { bladeLen *= 0.45; bladeW *= 1.45; curveAmt = 0; }
+  else curveAmt = 0;
   const gripLen = bladeLen * 0.28;
   const bladeM = std(p.blade_color, { rough: 0.24, metal: 0.95 });
   const gripM = std(p.grip_color, { rough: 0.85 });
@@ -1099,7 +1104,7 @@ function buildSword(p, cfg) {
   blade.rotation.y = Math.PI / 4;
   blade.scale.z = 0.38;
   bladeG.add(blade);
-  bladeG.rotation.z = -(p.curve || 0) * 0.16;
+  bladeG.rotation.z = -curveAmt * 0.16;
   const total = gripLen + bladeLen;
   const wrappedPose = (t01) => {
     const clip = wrappedPose.clip || "idle";
@@ -1114,6 +1119,131 @@ function buildSword(p, cfg) {
     }
   };
   return { group: root, pose: wrappedPose, centerY: total * 0.45, size: total * 1.0 };
+}
+
+function buildShield(p, cfg) {
+  const R = p.size || 0.62;
+  const curv = p.curvature ?? 0.5;
+  const shape = p.shape || "heater";
+  const outline = (() => {
+    const n = 36;
+    if (shape === "round") return Array.from({ length: n }, (_, i) => [Math.cos(2 * Math.PI * i / n), Math.sin(2 * Math.PI * i / n)]);
+    const half = {
+      heater: [[0, 0.78], [0.45, 0.78], [0.82, 0.72], [0.97, 0.45], [1.0, 0.1], [0.94, -0.25], [0.78, -0.6], [0.52, -0.9], [0.24, -1.08], [0, -1.16]],
+      kite: [[0, 0.85], [0.4, 0.82], [0.68, 0.62], [0.8, 0.3], [0.78, -0.05], [0.62, -0.5], [0.38, -0.92], [0.16, -1.2], [0, -1.32]],
+      tower: [[0, 0.92], [0.5, 0.95], [0.74, 0.88], [0.8, 0.6], [0.8, -0.55], [0.66, -0.85], [0.3, -1.0], [0, -1.04]],
+    }[shape];
+    const poly = [...half, ...half.slice(1, -1).reverse().map(([x, z]) => [-x, z])];
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = 2 * Math.PI * i / n, dx = Math.cos(a), dz = Math.sin(a);
+      let best = null;
+      for (let j = 0; j < poly.length; j++) {
+        const [x1, z1] = poly[j], [x2, z2] = poly[(j + 1) % poly.length];
+        const ex = x2 - x1, ez = z2 - z1;
+        const det = dx * -ez - dz * -ex;
+        if (Math.abs(det) < 1e-9) continue;
+        const tt = (x1 * -ez - z1 * -ex) / det;
+        const uu = (dx * z1 - dz * x1) / det;
+        if (tt > 0 && uu >= 0 && uu <= 1 && (best === null || tt < best)) best = tt;
+      }
+      const r = best ?? 1;
+      pts.push([dx * r, dz * r]);
+    }
+    return pts;
+  })();
+  const cz = -Math.min(...outline.map(([, z]) => z)) * R + 0.02;
+  const bulge = (tt) => curv * 0.16 * R * (1 - tt * tt); // toward viewer (+Z)
+  const faceM = std(p.face_color, { rough: 0.38, metal: 0.85 });
+  const rimM = std(p.rim_color, { rough: 0.3, metal: 0.92 });
+  const emblemM = std(p.emblem_color, { rough: 0.45, metal: 0.55 });
+  const leatherM2 = std("#4a3220", { rough: 0.85 });
+  const root = new THREE.Group();
+  const n = outline.length;
+  const buildGrid = (depthFn, flip) => {
+    const pos = [], idx = [];
+    pos.push(0, cz, depthFn(0));
+    const rings = [];
+    for (const tt of [0.25, 0.5, 0.75, 0.9, 1.0]) {
+      const ring = [];
+      for (const [x, z] of outline) { ring.push(pos.length / 3); pos.push(x * tt * R, cz + z * tt * R, depthFn(tt)); }
+      rings.push(ring);
+    }
+    for (let i = 0; i < n; i++) {
+      if (flip) idx.push(0, rings[0][(i + 1) % n], rings[0][i]);
+      else idx.push(0, rings[0][i], rings[0][(i + 1) % n]);
+    }
+    for (let j = 0; j < rings.length - 1; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = rings[j][i], b = rings[j][(i + 1) % n], c = rings[j + 1][(i + 1) % n], d = rings[j + 1][i];
+        if (flip) idx.push(a, b, c, a, c, d); else idx.push(a, d, c, a, c, b);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const thick = 0.035 * R;
+  const face = mesh(buildGrid(bulge, false), faceM, 0, 0, 0);
+  faceM.side = THREE.DoubleSide;
+  root.add(face);
+  const back = mesh(buildGrid(() => -thick, true), leatherM2, 0, 0, 0);
+  leatherM2.side = THREE.DoubleSide;
+  root.add(back);
+  // Rim band
+  {
+    const pos = [], idx = [];
+    const rings = [];
+    for (const tt of [0.9, 1.0]) {
+      const ring = [];
+      for (const [x, z] of outline) { ring.push(pos.length / 3); pos.push(x * tt * R, cz + z * tt * R, bulge(tt) + 0.007); }
+      rings.push(ring);
+    }
+    for (let i = 0; i < n; i++) idx.push(rings[0][i], rings[1][i], rings[1][(i + 1) % n], rings[0][i], rings[1][(i + 1) % n], rings[0][(i + 1) % n]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    rimM.side = THREE.DoubleSide;
+    root.add(mesh(g, rimM, 0, 0, 0));
+  }
+  const z0 = bulge(0);
+  if (p.emblem === "cross") {
+    root.add(mesh(new THREE.BoxGeometry(0.17 * R, 0.92 * R, 0.016), emblemM, 0, cz, z0 + 0.004));
+    root.add(mesh(new THREE.BoxGeometry(0.66 * R, 0.17 * R, 0.016), emblemM, 0, cz + 0.12 * R, z0 + 0.004));
+  } else if (p.emblem === "stripe") {
+    root.add(mesh(new THREE.BoxGeometry(1.55 * R, 0.24 * R, 0.016), emblemM, 0, cz, z0 + 0.004));
+  } else if (p.emblem === "disc") {
+    const d = mesh(new THREE.CylinderGeometry(0.3 * R, 0.3 * R, 0.014, 24), emblemM, 0, cz, z0 + 0.004);
+    d.rotation.x = Math.PI / 2;
+    root.add(d);
+  }
+  if (p.boss === "dome") {
+    const b = mesh(sphere(1, 18), rimM, 0, cz, z0 + 0.01);
+    b.scale.set(0.23 * R, 0.23 * R, 0.10 * R);
+    root.add(b);
+  } else if (p.boss === "spike") {
+    const s = mesh(new THREE.ConeGeometry(0.085 * R, 0.34 * R, 14), rimM, 0, cz, z0 + 0.17 * R);
+    s.rotation.x = Math.PI / 2;
+    root.add(s);
+  }
+  root.add(mesh(new THREE.BoxGeometry(0.55 * R, 0.09 * R, 0.045), leatherM2, 0, cz, -thick - 0.02));
+  const totalH = cz + Math.max(...outline.map(([, z]) => z)) * R - 0.02;
+  const wrappedPose = (t01) => {
+    const clip = wrappedPose.clip || "idle";
+    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
+    if (clip === "spin") { root.rotation.y = 2 * Math.PI * t01; root.position.y = 0.02 * Math.sin(4 * Math.PI * t01); }
+    else if (clip === "float") {
+      root.position.y = totalH * 0.12 + 0.09 * Math.sin(2 * Math.PI * t01);
+      root.rotation.set(0.12 * Math.sin(2 * Math.PI * t01 + 1), 0.4 * Math.sin(Math.PI * t01), 0);
+    } else {
+      root.position.y = 0.015 * Math.sin(2 * Math.PI * t01);
+      root.rotation.set(0.03 * Math.sin(2 * Math.PI * t01), 0, 0.05 * Math.sin(2 * Math.PI * t01 + 0.7));
+    }
+  };
+  return { group: root, pose: wrappedPose, centerY: totalH * 0.5, size: totalH * 1.05 };
 }
 
 function buildTree(p, cfg, seed) {

@@ -26,7 +26,7 @@ import secrets
 
 SCHEMA_VERSION = 1
 
-GENERATORS = ("character", "robot", "creature", "car", "sword", "tree", "rock")
+GENERATORS = ("character", "robot", "creature", "car", "sword", "tree", "rock", "shield")
 PRESETS = ("low", "medium", "high", "ultra")
 
 # Quality presets.  ``subdiv`` is the Subdivision Surface level applied before
@@ -66,6 +66,7 @@ ANIMATION_CLIPS = {
     "creature": ("idle", "walk", "run", "sit", "jump"),
     "car": ("idle", "drive", "turntable"),
     "sword": ("idle", "spin", "float"),
+    "shield": ("idle", "spin", "float"),
     "tree": ("idle", "sway", "spin"),
     "rock": ("idle", "spin", "float"),
 }
@@ -166,6 +167,7 @@ PARAM_SPECS = {
         "blade_length": _f(0.5, 1.6, 1.0),
         "blade_width": _f(0.04, 0.12, 0.07),
         "curve": _f(0.0, 1.0, 0.15),
+        "blade_style": _enum(("straight", "curved", "dagger"), "straight"),
         "guard_style": _enum(("cross", "round", "gem"), "cross"),
         "grip_color": _color("#5a3a22"),
         "blade_color": _color("#c9ced6"),
@@ -181,6 +183,17 @@ PARAM_SPECS = {
         "leaf_color": _color("#4a7c3a"),
         "leaf_color_2": _color("#6fa653"),
         "animation": _enum(ANIMATION_CLIPS["tree"], "idle"),
+    },
+    "shield": {
+        "shape": _enum(("round", "kite", "heater", "tower"), "heater"),
+        "size": _f(0.35, 1.0, 0.62),
+        "curvature": _f(0.0, 1.0, 0.5),
+        "boss": _enum(("none", "dome", "spike"), "dome"),
+        "emblem": _enum(("none", "cross", "stripe", "disc"), "cross"),
+        "face_color": _color("#7a2e2e"),
+        "rim_color": _color("#b08d3e"),
+        "emblem_color": _color("#e8e3d0"),
+        "animation": _enum(ANIMATION_CLIPS["shield"], "idle"),
     },
     "rock": {
         "type": _enum(("rock", "crystal", "cluster"), "rock"),

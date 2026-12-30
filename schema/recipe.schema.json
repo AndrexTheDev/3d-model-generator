@@ -31,7 +31,8 @@
         "car",
         "sword",
         "tree",
-        "rock"
+        "rock",
+        "shield"
       ]
     },
     "preset": {
@@ -560,6 +561,15 @@
             "float"
           ],
           "default": "idle"
+        },
+        "blade_style": {
+          "type": "string",
+          "enum": [
+            "straight",
+            "curved",
+            "dagger"
+          ],
+          "default": "straight"
         }
       },
       "required": []
@@ -658,6 +668,78 @@
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",
           "default": "#7a5fd0"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "spin",
+            "float"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "shield": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "round",
+            "kite",
+            "heater",
+            "tower"
+          ],
+          "default": "heater"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.35,
+          "maximum": 1.0,
+          "default": 0.62
+        },
+        "curvature": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "boss": {
+          "type": "string",
+          "enum": [
+            "none",
+            "dome",
+            "spike"
+          ],
+          "default": "dome"
+        },
+        "emblem": {
+          "type": "string",
+          "enum": [
+            "none",
+            "cross",
+            "stripe",
+            "disc"
+          ],
+          "default": "cross"
+        },
+        "face_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#7a2e2e"
+        },
+        "rim_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#b08d3e"
+        },
+        "emblem_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#e8e3d0"
         },
         "animation": {
           "type": "string",

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "name": "Crusader Shield",
+  "slug": "model",
+  "generator": "shield",
+  "preset": "medium",
+  "seed": 5,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "shape": "heater",
+    "size": 0.62,
+    "curvature": 0.5,
+    "boss": "dome",
+    "emblem": "cross",
+    "face_color": "#7a2e2e",
+    "rim_color": "#b08d3e",
+    "emblem_color": "#e8e3d0",
+    "animation": "spin"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Crusader Shield",
+    "slug": "crusader-shield",
+    "generator": "shield",
+    "preset": "medium",
+    "seed": 5,
+    "draco": false,
+    "animation": {
+      "clip": "spin",
+      "fps": 30
+    },
+    "params": {
+      "shape": "heater",
+      "size": 0.62,
+      "curvature": 0.5,
+      "boss": "dome",
+      "emblem": "cross",
+      "face_color": "#7a2e2e",
+      "rim_color": "#b08d3e",
+      "emblem_color": "#e8e3d0",
+      "animation": "spin"
+    }
+  },
+  "output": {
+    "triangles": 1512,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "BackGrip",
+        "triangles": 108
+      },
+      {
+        "name": "Boss",
+        "triangles": 396
+      },
+      {
+        "name": "EmblemH",
+        "triangles": 108
+      },
+      {
+        "name": "EmblemV",
+        "triangles": 108
+      },
+      {
+        "name": "ShieldPlate",
+        "triangles": 720
+      },
+      {
+        "name": "ShieldRimBand",
+        "triangles": 72
+      }
+    ],
+    "mesh_count": 6,
+    "bones": [],
+    "animations": [
+      "spin"
+    ],
+    "clip": "spin",
+    "frames": 151,
+    "fps": 30,
+    "duration_seconds": 5.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

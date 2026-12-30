@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "Amethyst Cluster",
+  "slug": "amethyst-cluster",
+  "generator": "rock",
+  "preset": "medium",
+  "seed": 17,
+  "draco": false,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "type": "cluster",
+    "size": 1.6,
+    "jagged": 0.5,
+    "color": "#8d8577",
+    "crystal_color": "#7a5fd0",
+    "animation": "spin"
+  }
+}

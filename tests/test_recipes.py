@@ -75,6 +75,25 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "creature", "animation": {"clip": "wave"}})
         self.assertEqual(r["animation"]["clip"], "idle")
 
+    def test_shield_generator(self):
+        self.assertIn("shield", recipes.GENERATORS)
+        r = recipes.normalize_recipe({"generator": "shield"})
+        self.assertEqual(r["params"]["shape"], "heater")
+        self.assertEqual(r["params"]["boss"], "dome")
+        self.assertEqual(r["params"]["emblem"], "cross")
+        r = recipes.normalize_recipe({"generator": "shield", "params": {"shape": "round", "boss": "spike", "emblem": "stripe", "size": 99}})
+        self.assertEqual(r["params"]["shape"], "round")
+        self.assertEqual(r["params"]["boss"], "spike")
+        self.assertEqual(r["params"]["size"], 1.0)
+        r = recipes.normalize_recipe({"generator": "shield", "params": {"shape": "hex"}})
+        self.assertEqual(r["params"]["shape"], "heater")
+
+    def test_sword_blade_style(self):
+        r = recipes.normalize_recipe({"generator": "sword", "params": {"blade_style": "dagger"}})
+        self.assertEqual(r["params"]["blade_style"], "dagger")
+        r = recipes.normalize_recipe({"generator": "sword", "params": {"blade_style": "katana"}})
+        self.assertEqual(r["params"]["blade_style"], "straight")
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

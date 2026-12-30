@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "name": "Amethyst Cluster",
+  "slug": "model",
+  "generator": "rock",
+  "preset": "medium",
+  "seed": 17,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "type": "cluster",
+    "size": 1.6,
+    "jagged": 0.5,
+    "color": "#8d8577",
+    "crystal_color": "#7a5fd0",
+    "animation": "spin"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Amethyst Cluster",
+    "slug": "amethyst-cluster",
+    "generator": "rock",
+    "preset": "medium",
+    "seed": 17,
+    "draco": false,
+    "animation": {
+      "clip": "spin",
+      "fps": 30
+    },
+    "params": {
+      "type": "cluster",
+      "size": 1.6,
+      "jagged": 0.5,
+      "color": "#8d8577",
+      "crystal_color": "#7a5fd0",
+      "animation": "spin"
+    }
+  },
+  "output": {
+    "triangles": 1736,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "BaseRock",
+        "triangles": 1280
+      },
+      {
+        "name": "Crystal.0",
+        "triangles": 42
+      },
+      {
+        "name": "Crystal.0Tip",
+        "triangles": 72
+      },
+      {
+        "name": "Crystal.1",
+        "triangles": 42
+      },
+      {
+        "name": "Crystal.1Tip",
+        "triangles": 72
+      },
+      {
+        "name": "Crystal.2",
+        "triangles": 42
+      },
+      {
+        "name": "Crystal.2Tip",
+        "triangles": 72
+      },
+      {
+        "name": "Crystal.3",
+        "triangles": 42
+      },
+      {
+        "name": "Crystal.3Tip",
+        "triangles": 72
+      }
+    ],
+    "mesh_count": 9,
+    "bones": [],
+    "animations": [
+      "spin"
+    ],
+    "clip": "spin",
+    "frames": 151,
+    "fps": 30,
+    "duration_seconds": 5.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

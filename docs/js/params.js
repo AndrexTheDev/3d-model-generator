@@ -44,6 +44,11 @@ export const GENERATORS = {
     blurb: "Jagged rock, crystal or crystal cluster.",
     clips: ["idle", "spin", "float"],
   },
+  shield: {
+    label: "Shield", icon: "shield",
+    blurb: "Round, kite, heater or tower shield with boss and emblem.",
+    clips: ["idle", "spin", "float"],
+  },
 };
 
 // icons: inline SVG path data (24x24, stroke style), drawn by the app.
@@ -53,6 +58,7 @@ export const ICONS = {
   creature: "M4 16c-1-4 1-8 5-9l4-1c3 0 5 2 5 5l-1 4c-.3 1.2-1.4 2-2.7 2H7c-1.4 0-2.7-.4-3-1ZM6 21l1-4m11 4-1-4M8 10h.01M14 9h.01",
   car: "M4 17v-4l2-5h12l2 5v4M4 17h16M4 17a2 2 0 0 1 5 0h6a2 2 0 0 1 5 0M7 12h10M7.5 15.2h.01M16.5 15.2h.01",
   sword: "M5 19 15 9M14 4h.01M13 3l8 8-5 5-8-8 5-5ZM8 16l-3 3",
+  shield: "M12 3l7 2v6c0 5-3 8.5-7 10-4-1.5-7-5-7-10V5l7-2Zm0 4v8M8.5 11h7",
   tree: "M12 3 7 10h3l-4 6h12l-4-6h3l-5-7ZM12 16v5M8 21h8",
   gem: "M7 3h10l4 6-9 12L3 9l4-6ZM3 9h18M12 21 8 9l2.5-6M12 21l4-12L13.5 3",
   dice: "M5 5h14v14H5zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
@@ -149,6 +155,7 @@ export const PARAM_DEFS = {
   sword: [
     F("blade_length", "Blade length", "Blade", 0.5, 1.6, 0.01, 1.0, " m"),
     F("blade_width", "Blade width", "Blade", 0.04, 0.12, 0.005, 0.07, " m"),
+    E("blade_style", "Blade style", "Blade", ["straight", "curved", "dagger"].map((v) => opt(v)), "straight"),
     F("curve", "Blade curve", "Blade", 0, 1, 0.01, 0.15),
     E("guard_style", "Guard style", "Hilt", ["cross", "round", "gem"].map((v) => opt(v)), "cross"),
     C("grip_color", "Grip colour", "Hilt", "#5a3a22"),
@@ -170,6 +177,16 @@ export const PARAM_DEFS = {
     F("jagged", "Jaggedness", "Shape", 0, 1, 0.01, 0.5),
     C("color", "Rock colour", "Colours", "#8d8577"),
     C("crystal_color", "Crystal colour", "Colours", "#7a5fd0"),
+  ],
+  shield: [
+    E("shape", "Shape", "Shape", ["round", "kite", "heater", "tower"].map((v) => opt(v)), "heater"),
+    F("size", "Size", "Shape", 0.35, 1.0, 0.01, 0.62, " m"),
+    F("curvature", "Curvature", "Shape", 0, 1, 0.01, 0.5),
+    E("boss", "Boss", "Details", ["none", "dome", "spike"].map((v) => opt(v)), "dome"),
+    E("emblem", "Emblem", "Details", ["none", "cross", "stripe", "disc"].map((v) => opt(v)), "cross"),
+    C("face_color", "Face colour", "Colours", "#7a2e2e"),
+    C("rim_color", "Rim colour", "Colours", "#b08d3e"),
+    C("emblem_color", "Emblem colour", "Colours", "#e8e3d0"),
   ],
 };
 

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "Crusader Shield",
+  "slug": "crusader-shield",
+  "generator": "shield",
+  "preset": "medium",
+  "seed": 5,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "shape": "heater",
+    "size": 0.62,
+    "curvature": 0.5,
+    "boss": "dome",
+    "emblem": "cross",
+    "face_color": "#7a2e2e",
+    "rim_color": "#b08d3e",
+    "emblem_color": "#e8e3d0",
+    "animation": "spin"
+  }
+}
