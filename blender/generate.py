@@ -41,6 +41,8 @@ def _parse_args(argv):
     parser.add_argument("--output-dir", default="out")
     parser.add_argument("--file-name", default=None)
     parser.add_argument("--name-offset", default=None)
+    parser.add_argument("--draco", action="store_true",
+                        help="force Draco mesh compression (overrides recipe)")
     return parser.parse_args(argv)
 
 
@@ -58,6 +60,8 @@ def _load_recipe(args):
 def main(argv=None):
     args = _parse_args(sys.argv[1:] if argv is None else argv)
     recipe = _load_recipe(args)
+    if args.draco:
+        recipe["draco"] = True
     preset_cfg = recipe_mod.preset_config(recipe["preset"])
     preset_cfg["preset"] = recipe["preset"]
 

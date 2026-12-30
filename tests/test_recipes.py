@@ -47,6 +47,16 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "car", "params": {"root_motion": True}})
         self.assertNotIn("root_motion", r["params"])
 
+    def test_draco_flag_normalized(self):
+        r = recipes.normalize_recipe({"generator": "character"})
+        self.assertFalse(r["draco"])
+        r = recipes.normalize_recipe({"generator": "character", "draco": True})
+        self.assertTrue(r["draco"])
+        r = recipes.normalize_recipe({"generator": "character", "draco": "true"})
+        self.assertTrue(r["draco"])
+        r = recipes.normalize_recipe({"generator": "character", "draco": "banana"})
+        self.assertFalse(r["draco"])
+
     def test_animation_clip_validated_against_generator(self):
         recipe = recipes.normalize_recipe({"generator": "car", "params": {"animation": "walk"}})
         self.assertEqual(recipe["animation"]["clip"], "idle")

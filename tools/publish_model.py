@@ -78,6 +78,7 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
         "meta": f"models/{final_id}/model.meta.json",
         "recipe": f"models/{final_id}/recipe.json",
         "thumbnail": f"models/{final_id}/thumbnail{thumb_ext}" if thumb_ext else None,
+        "draco": bool(output.get("draco", False)),
         "bytes": os.path.getsize(glb_path),
         "sha256": digest,
         "triangles": output.get("triangles"),

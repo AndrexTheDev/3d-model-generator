@@ -303,6 +303,7 @@ def normalize_recipe(raw):
         "generator": generator,
         "preset": preset,
         "seed": seed,
+        "draco": _clamp_value(("bool", None, None, False), raw.get("draco", False), False),
         "animation": {"clip": clip, "fps": fps},
         "params": params,
     }

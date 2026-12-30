@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -121,6 +122,11 @@ export class ModelPreview {
     this.animTime = 0;
     this.clock = new THREE.Clock();
     this.loader = new GLTFLoader();
+    // Draco-compressed GLBs (optional Blender-build output): decoder is
+    // vendored locally so it also works offline.
+    const draco = new DRACOLoader();
+    draco.setDecoderPath("vendor/three/libs/draco/gltf/");
+    this.loader.setDRACOLoader(draco);
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();

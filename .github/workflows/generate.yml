@@ -51,6 +51,11 @@ on:
         required: true
         default: "4.5.0"
         type: string
+      draco:
+        description: "Compress meshes with Draco (smaller GLB; needs Draco-capable viewer)"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
     paths:
@@ -87,9 +92,12 @@ jobs:
           IN_SEED: ${{ inputs.seed }}
           IN_ANIMATION: ${{ inputs.animation }}
           IN_PARAMS_JSON: ${{ inputs.params_json }}
+          IN_DRACO: ${{ inputs.draco }}
         run: |
           set -euo pipefail
           mkdir -p .build out
+          DRACO_FLAG=""
+          if [ "${IN_DRACO:-}" = "true" ]; then DRACO_FLAG="--draco"; fi
           if [ -n "${IN_PARAMS_JSON:-}" ]; then
             python3 tools/make_recipe.py \
               --generator "${IN_GENERATOR:-character}" \
@@ -98,6 +106,7 @@ jobs:
               --seed "${IN_SEED:-42}" \
               --animation "${IN_ANIMATION:-idle}" \
               --params-json "${IN_PARAMS_JSON}" \
+              ${DRACO_FLAG} \
               --out .build/recipe.json
             echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT_NAME" = "push" ]; then
@@ -118,6 +127,7 @@ jobs:
               --name "${IN_NAME:-Untitled Model}" \
               --seed "${IN_SEED:-42}" \
               --animation "${IN_ANIMATION:-idle}" \
+              ${DRACO_FLAG} \
               --out .build/recipe.json
             echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
           fi

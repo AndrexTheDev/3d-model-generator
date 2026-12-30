@@ -91,6 +91,11 @@
           "$ref": "#/$defs/rock"
         }
       ]
+    },
+    "draco": {
+      "type": "boolean",
+      "default": false,
+      "description": "Compress meshes with Draco in the Blender build (smaller GLB, needs Draco-capable viewer)."
     }
   },
   "$defs": {

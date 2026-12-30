@@ -1,7 +1,7 @@
 // ModelForge 3D service worker — makes the whole app work offline after
 // the first visit. The app shell and the vendored three.js engine are
 // precached; everything else same-origin is stale-while-revalidate.
-const CACHE = "modelforge-v1";
+const CACHE = "modelforge-v2";
 const ASSETS = [
   "./",
   "index.html",
@@ -15,11 +15,15 @@ const ASSETS = [
   "vendor/three/three.module.min.js",
   "vendor/three/addons/controls/OrbitControls.js",
   "vendor/three/addons/loaders/GLTFLoader.js",
+  "vendor/three/addons/loaders/DRACOLoader.js",
   "vendor/three/addons/exporters/GLTFExporter.js",
   "vendor/three/addons/loaders/OBJLoader.js",
   "vendor/three/addons/geometries/RoundedBoxGeometry.js",
   "vendor/three/addons/environments/RoomEnvironment.js",
   "vendor/three/addons/utils/BufferGeometryUtils.js",
+  "vendor/three/libs/draco/gltf/draco_decoder.js",
+  "vendor/three/libs/draco/gltf/draco_wasm_wrapper.js",
+  "vendor/three/libs/draco/gltf/draco_decoder.wasm",
 ];
 
 self.addEventListener("install", (event) => {

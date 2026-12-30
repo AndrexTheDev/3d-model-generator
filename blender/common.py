@@ -839,6 +839,15 @@ def finish_and_export(recipe, preset_cfg, out_glb, out_blend):
         export_apply=True,
         export_yup=True,
     )
+    # Optional Draco mesh compression (recipe-level flag): typically
+    # -25..-40% file size; needs a Draco-capable viewer at runtime.
+    draco = bool(recipe.get("draco"))
+    draco_kwargs = {}
+    if draco:
+        draco_kwargs = dict(
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=7,
+        )
     # Prefer per-action clips when the exporter supports the option (4.x).
     try:
         bpy.ops.export_scene.gltf(
@@ -846,9 +855,13 @@ def finish_and_export(recipe, preset_cfg, out_glb, out_blend):
             export_animation_mode="ACTIONS",
             export_frame_range=True,
             export_force_sampling=True,
+            **draco_kwargs,
         )
     except TypeError:
+        if draco_kwargs:
+            print("DRACO_UNAVAILABLE: retrying export without Draco")
         bpy.ops.export_scene.gltf(**exporter_kwargs)
+        draco = False
 
     return {
         "triangles": int(total_tris),
@@ -861,5 +874,6 @@ def finish_and_export(recipe, preset_cfg, out_glb, out_blend):
         "frames": int(scene.frame_end),
         "fps": fps,
         "duration_seconds": round(max(scene.frame_end - 1, 0) / float(fps), 3),
+        "draco": draco,
         "blender_version": bpy.app.version_string,
     }

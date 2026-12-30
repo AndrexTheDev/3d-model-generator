@@ -50,6 +50,8 @@ def main(argv=None):
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                         help="generator param override, repeatable")
     parser.add_argument("--params-json", default=None, help="JSON object of params")
+    parser.add_argument("--draco", action="store_true",
+                        help="enable Draco mesh compression in the Blender build")
     parser.add_argument("--out", default="requests/latest.json")
     args = parser.parse_args(argv)
 
@@ -72,6 +74,7 @@ def main(argv=None):
         "seed": recipes.random_seed() if args.random_seed else args.seed,
         "animation": {"clip": params.get("animation", "idle"), "fps": args.fps},
         "params": params,
+        "draco": bool(args.draco),
     }
     recipe = recipes.normalize_recipe(raw)
     out_text = json.dumps(recipe, indent=2) + "\n"

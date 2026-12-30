@@ -47,6 +47,7 @@ const state = {
   preset: "medium",
   name: "Demo Hero",
   seed: 42,
+  draco: false,
   params: defaultParams("character"),
   mode: "param", // or "glb"
   glbEntry: null,
@@ -92,6 +93,7 @@ function buildRecipe() {
     generator: state.generator,
     preset: state.preset,
     seed: state.seed,
+    draco: Boolean(state.draco),
     animation: { clip: state.params.animation || "idle", fps: 30 },
     params: { ...state.params },
   };
@@ -516,6 +518,12 @@ function pollRun(owner, repo, prevId) {
   }, 8000);
 }
 
+$("#chkDraco").addEventListener("change", (e) => {
+  state.draco = e.target.checked;
+  storeSet("modelforge.draco.v1", state.draco);
+  refreshRecipeOut();
+});
+
 $("#btnDispatch").addEventListener("click", async () => {
   gh = {
     owner: $("#ghOwner").value.trim() || gh.owner,
@@ -554,6 +562,7 @@ $("#btnDispatch").addEventListener("click", async () => {
           seed: String(recipe.seed),
           animation: recipe.animation.clip,
           params_json: JSON.stringify(recipe.params),
+          draco: String(Boolean(recipe.draco)),
           publish: "true",
         },
       }),
@@ -970,6 +979,7 @@ async function loadGallery() {
       <div class="badges">
         <span class="badge">${escapeHtml(gen?.label || entry.generator || "model")}</span>
         ${entry.preset ? `<span class="badge preset">${escapeHtml(entry.preset)}</span>` : ""}
+        ${entry.draco ? `<span class="badge local">Draco</span>` : ""}
       </div>
       <p class="meta">${metaBits.map(escapeHtml).join(" · ")}</p>`;
     const actions = document.createElement("div");
@@ -1049,6 +1059,8 @@ function init() {
   $("#btnRandom").innerHTML = icon("dice", 22);
   const resetBtn = $("#btnResetDesign");
   resetBtn.innerHTML = `${icon("rotate", 16)} ${resetBtn.textContent.trim()}`;
+  state.draco = storeGet("modelforge.draco.v1", false) === true;
+  $("#chkDraco").checked = state.draco;
   updatePlayBtn();
   renderGenerators();
   renderPresets();

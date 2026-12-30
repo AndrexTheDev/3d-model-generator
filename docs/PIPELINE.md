@@ -240,8 +240,7 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
    the same recipe fields (height/weight/muscle/skin/hair/clothes/rig =
    GameEngine) and then reuse this pipeline’s animation/export. Feature-flagged
    so default builds remain asset-free.
-2. **Draco compression** toggle for distribution-sized GLBs (viewer already
-   handles it via three.js `DRACOLoader`).
+2. **Draco compression** — done (§10.7).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
 4. **Root-motion walk/run** variants — done (§10.6); winged creature and more outfits remain open.
 5. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
@@ -341,6 +340,21 @@ origin; game code typically advances the character controller by the same
 delta. The browser preview scales travel to 30% and centres it so the
 subject stays framed (the baked offline export inherits the scaled travel —
 documented approximation, true distance is a Blender-path feature).
+
+### 10.7 Draco compression (optional Blender-build output)
+
+Opt-in `draco` flag at recipe top level (normalized like `root_motion`),
+UI checkbox persisted in the browser, workflow input `draco`, and
+`--draco` flags on `generate.py`/`make_recipe.py`. `common.finish_and_export`
+adds `export_draco_mesh_compression_enable` (level 7) and falls back to a
+plain export with a log line on exporters without Draco. Measured: sample
+character 4.77 MB → 3.26 MB (-32%), sword 292 KB → 269 KB (texture-bound);
+strict validator passes (accessor min/max survive compression). The web
+viewer vendors three's Draco decoder (`docs/vendor/three/libs/draco/gltf/`,
+precached by the service worker) via `DRACOLoader.setDecoderPath`, verified
+by loading a real Blender Draco GLB in headless Chromium, animation included.
+Publish index records `draco: true/false` (badge in the gallery). Offline
+browser exports are not Draco-compressed (GLTFExporter has no Draco support).
 
 ## 11. References
 

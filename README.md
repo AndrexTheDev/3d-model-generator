@@ -46,7 +46,9 @@ needed after the first visit. Models you build or import this way are kept
 in the **“On this device”** gallery (browser IndexedDB) and can be re-opened,
 downloaded again or deleted at any time.
 
-**High-quality Blender build (optional):** connect a GitHub token once (Build panel →
+**High-quality Blender build (optional):** tick *Compress with Draco* for a
+~30 % smaller .glb (measured: 4.8 MB → 3.3 MB on the sample character;
+the site viewer ships the Draco decoder locally). Then connect a GitHub token once (Build panel →
 “Connect GitHub”). Create a *fine-grained* personal token scoped to this repo
 with **Actions: Read/write** and **Contents: Read/write**. It is stored only
 in your browser and is used solely to call `api.github.com` to start the
@@ -280,7 +282,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 ## Roadmap
 
 - Optional MPFB2 backend for photoreal parametric humans (same recipe interface).
-- Draco-compressed GLB option for smaller files.
+- ~~Draco-compressed GLB option~~ — done: opt-in checkbox for Blender builds; vendored decoder in the web viewer (offline-capable).
 - One-click multi-preset builds (Low+Medium+High in a single run).
 - Forward-moving walk/run variants with root motion; more creature types.
 - Optional in-CI preview renders via software rasterisation.
