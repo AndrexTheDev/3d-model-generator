@@ -89,6 +89,10 @@ def _color(default):
     return ("color", None, None, default)
 
 
+def _b(default):
+    return ("bool", None, None, default)
+
+
 PARAM_SPECS = {
     "character": {
         "height": _f(1.2, 2.2, 1.75),
@@ -113,6 +117,7 @@ PARAM_SPECS = {
         "top_color": _color("#3f7fbf"),
         "bottom_color": _color("#2e3440"),
         "shoe_color": _color("#e8e8e8"),
+        "root_motion": _b(False),
         "animation": _enum(ANIMATION_CLIPS["character"], "idle"),
     },
     "robot": {
@@ -125,6 +130,7 @@ PARAM_SPECS = {
         "glow_color": _color("#59d8ff"),
         "arm_tool": _enum(("hands", "claws", "blaster"), "hands"),
         "leg_style": _enum(("biped", "digitigrade"), "biped"),
+        "root_motion": _b(False),
         "animation": _enum(ANIMATION_CLIPS["robot"], "idle"),
     },
     "creature": {
@@ -139,6 +145,7 @@ PARAM_SPECS = {
         "spikes": _f(0.0, 1.0, 0.0),
         "fur_color": _color("#8a6b4a"),
         "belly_color": _color("#d9c7a7"),
+        "root_motion": _b(False),
         "animation": _enum(ANIMATION_CLIPS["creature"], "idle"),
     },
     "car": {
@@ -216,6 +223,19 @@ def _clamp_value(spec, value, default):
     if kind == "color":
         if isinstance(value, str) and _HEX_RE.match(value.strip()):
             return value.strip().lower()
+        return default
+    if kind == "bool":
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            lowered = value.strip().lower()
+            if lowered in ("true", "1", "yes", "on"):
+                return True
+            if lowered in ("false", "0", "no", "off", ""):
+                return False
+            return default
+        if isinstance(value, (int, float)):
+            return bool(value)
         return default
     return default
 

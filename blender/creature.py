@@ -15,6 +15,7 @@ from common import (
     cone_at,
     ellipsoid,
     key_pose,
+    keyframe_armature_travel,
     limb,
     loft,
     make_material,
@@ -364,5 +365,8 @@ def build(recipe, cfg):
         key_pose(arm, "hips", frame, loc=root_loc)
     if (total_frames - 1) % 2:
         pass  # last frame may be skipped; exporter samples by frame range
+    if p.get("root_motion") and clip in ("walk", "run"):
+        per_cycle = 0.8 if clip == "walk" else 1.5  # gait-cycle travel, in units of body size
+        keyframe_armature_travel(arm, total_frames, size * per_cycle * cycles)
     bpy.context.scene.frame_set(1)
     return arm

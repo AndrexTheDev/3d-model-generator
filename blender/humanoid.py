@@ -37,6 +37,7 @@ from common import (
     ellipsoid,
     ellipse_ring,
     key_pose,
+    keyframe_armature_travel,
     limb,
     loft,
     make_material,
@@ -814,6 +815,9 @@ def animate_humanoid(arm, clip, params, fps):
         for bone_name, eul in rot.items():
             key_pose(arm, bone_name, frame, rot=eul)
         key_pose(arm, "hips", frame, loc=root)
+    if params.get("root_motion") and clip in ("walk", "run"):
+        per_cycle = 0.85 if clip == "walk" else 1.7  # metres per gait cycle, in units of H
+        keyframe_armature_travel(arm, total_frames, H * per_cycle * cycles)
     bpy.context.scene.frame_set(1)
     return duration
 

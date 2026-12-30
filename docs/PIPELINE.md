@@ -243,7 +243,7 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
 2. **Draco compression** toggle for distribution-sized GLBs (viewer already
    handles it via three.js `DRACOLoader`).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
-4. **Root-motion walk/run** variants and a winged creature; more outfits.
+4. **Root-motion walk/run** variants — done (§10.6); winged creature and more outfits remain open.
 5. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
 
 ## 10. Offline & local-first mode (added after review)
@@ -326,6 +326,21 @@ reason the Blender path remains as an option rather than being deleted.
   `thumbnail`; older entries without one render text-only cards. JPEG output
   is selected by file extension in `render_preview.py`
   (`ImageFormatSettings.file_format` on Blender 4.x/5.x, `format` legacy).
+
+### 10.6 Root motion for walk/run (Blender + offline)
+
+Optional `root_motion` bool (character/robot/creature; Motion group in the
+UI, first-class bool param through recipes.py/schema/params.js with
+string-coercion on the Python side). Blender: the armature object travels
+linearly along -Y (front) over the clip — walk `0.85·H` per gait cycle, run
+`1.7·H`, creature `0.8/1.5·size` — keyframed at frame 1 (origin, so the
+exported bind pose is unshifted) and the last frame; measured on the test
+machine: character walk travels exactly -4.46 m over the clip and the GLB
+gains one translation channel (57→58). Engines loop the clip back to the
+origin; game code typically advances the character controller by the same
+delta. The browser preview scales travel to 30% and centres it so the
+subject stays framed (the baked offline export inherits the scaled travel —
+documented approximation, true distance is a Blender-path feature).
 
 ## 11. References
 

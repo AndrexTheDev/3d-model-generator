@@ -686,6 +686,43 @@ def parent_object(obj, parent):
 # --------------------------------------------------------------------------- #
 
 
+def _action_fcurves(action):
+    """All F-Curves of an action across Blender versions (legacy + slotted)."""
+    found = []
+    try:
+        for layer in action.layers:
+            for strip in layer.strips:
+                bag = getattr(strip, "channelbag", None)
+                if bag is not None:
+                    found.extend(list(bag.fcurves))
+    except Exception:
+        pass
+    if found:
+        return found
+    try:
+        legacy = action.fcurves
+        return list(legacy) if legacy else []
+    except Exception:
+        return []
+
+
+def keyframe_armature_travel(arm, total_frames, distance):
+    """Root motion: translate the whole armature along -Y (character front)
+    from 0 to -distance over the clip, linear. Frame 1 stays at the origin
+    so the exported bind pose is unshifted; engines loop back to the start."""
+    arm.location = (0.0, 0.0, 0.0)
+    arm.keyframe_insert(data_path="location", frame=1)
+    arm.location = (0.0, -float(distance), 0.0)
+    arm.keyframe_insert(data_path="location", frame=int(total_frames))
+    arm.location = (0.0, 0.0, 0.0)
+    act = arm.animation_data.action if arm.animation_data else None
+    if act:
+        for fc in _action_fcurves(act):
+            if fc.data_path == "location":
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
+
+
 def prepare_action(arm, clip_name):
     arm.rotation_mode = "XYZ"
     if arm.animation_data is None:

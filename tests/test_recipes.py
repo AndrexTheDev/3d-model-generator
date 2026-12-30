@@ -34,6 +34,19 @@ class TestNormalizeRecipe(unittest.TestCase):
         self.assertEqual(recipe["params"]["hair_style"], "short")
         self.assertEqual(recipe["params"]["skin_tone"], "#c68863")
 
+    def test_root_motion_bool_param(self):
+        r = recipes.normalize_recipe({"generator": "character"})
+        self.assertFalse(r["params"]["root_motion"])
+        r = recipes.normalize_recipe({"generator": "character", "params": {"root_motion": True}})
+        self.assertTrue(r["params"]["root_motion"])
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"root_motion": "yes"}})
+        self.assertTrue(r["params"]["root_motion"])
+        r = recipes.normalize_recipe({"generator": "robot", "params": {"root_motion": "banana"}})
+        self.assertFalse(r["params"]["root_motion"])
+        # generators without the flag don't carry it at all
+        r = recipes.normalize_recipe({"generator": "car", "params": {"root_motion": True}})
+        self.assertNotIn("root_motion", r["params"])
+
     def test_animation_clip_validated_against_generator(self):
         recipe = recipes.normalize_recipe({"generator": "car", "params": {"animation": "walk"}})
         self.assertEqual(recipe["animation"]["clip"], "idle")

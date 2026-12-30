@@ -150,6 +150,8 @@ input:focus, select:focus { border-color: var(--accent-2); outline: none; }
 .seed-row { display: flex; gap: 8px; }
 .seed-row input { flex: 1; min-width: 0; }
 .reset-btn { margin: 2px 0 14px; }
+.bool-row { display: flex; align-items: center; justify-content: space-between; }
+.bool-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent); flex: 0 0 auto; cursor: pointer; }
 .icon-btn {
   width: var(--touch); height: var(--touch); flex: 0 0 auto;
   display: grid; place-items: center;

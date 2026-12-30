@@ -227,6 +227,11 @@
             "talk"
           ],
           "default": "idle"
+        },
+        "root_motion": {
+          "type": "boolean",
+          "default": false,
+          "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
         }
       },
       "required": []
@@ -304,6 +309,11 @@
             "dance"
           ],
           "default": "idle"
+        },
+        "root_motion": {
+          "type": "boolean",
+          "default": false,
+          "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
         }
       },
       "required": []
@@ -393,6 +403,11 @@
             "sit"
           ],
           "default": "idle"
+        },
+        "root_motion": {
+          "type": "boolean",
+          "default": false,
+          "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
         }
       },
       "required": []

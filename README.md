@@ -80,7 +80,7 @@ GPU — GitHub’s free runners are CPU-only, by design.
 All characters/robots/creatures are skinned to a real armature with
 procedurally keyframed animation (no mocap files, nothing to license). Props
 animate on a single root node, so every GLB contains exactly the clip you
-picked.
+picked. Walk/run can optionally use **root motion** (Motion group in the customiser): the model actually travels forward over the clip instead of walking in place — in both the offline export and the Blender build.
 
 ### Quality presets
 

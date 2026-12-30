@@ -261,6 +261,19 @@ function buildParamRow(def) {
       afterChange();
     });
     row.append(label, input, hex);
+  } else if (def.kind === "bool") {
+    row.className = "param-row bool-row";
+    const head = document.createElement("div");
+    head.className = "param-row-head";
+    head.innerHTML = `<label for="${id}">${def.label}</label>`;
+    const input = document.createElement("input");
+    input.type = "checkbox"; input.id = id;
+    input.checked = Boolean(state.params[def.name]);
+    input.addEventListener("change", () => {
+      state.params[def.name] = input.checked;
+      afterChange();
+    });
+    row.append(head, input);
   } else if (def.kind === "select") {
     const head = document.createElement("div");
     head.className = "param-row-head";
@@ -610,6 +623,8 @@ function sanitizeParams(generator, params) {
       if (Number.isFinite(n)) out[def.name] = Math.max(def.min, Math.min(def.max, n));
     } else if (def.kind === "color") {
       if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) out[def.name] = v.toLowerCase();
+    } else if (def.kind === "bool") {
+      if (typeof v === "boolean") out[def.name] = v;
     } else if (def.kind === "select") {
       if (def.options.some((o) => o.value === v)) out[def.name] = v;
     }

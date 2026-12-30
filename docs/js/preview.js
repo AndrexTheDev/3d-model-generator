@@ -584,6 +584,7 @@ function buildHumanoid(p, cfg, robot) {
     const p6 = 2 * Math.PI * cycles * t01;
     const set = (g, x = 0, y = 0, z = 0) => { if (g) g.rotation.set(x, y, z); };
     hips.position.set(0, hipY, 0);
+    root.position.set(0, 0, 0);
     set(R.spine); set(R.chest); set(R.neck); set(R.head);
     for (const side of ["R", "L"]) {
       const s = side === "R" ? 1 : -1;
@@ -620,6 +621,12 @@ function buildHumanoid(p, cfg, robot) {
       set(R.head, -lean * 0.6, -0.05 * Math.sin(p6), 0);
       set(R.hips, 0, -0.05 * Math.sin(p6), 0.045 * Math.sin(p6));
       hips.position.y = hipY - (clip === "walk" ? 0.012 : 0.03) * H * Math.abs(Math.cos(p6));
+      if (p.root_motion) {
+        // Root motion (forward = +Z here). Preview travel is scaled to 30%
+        // and centred so the subject stays framed; Blender uses true distance.
+        const dist = cycles * (clip === "walk" ? 0.85 : 1.7) * H * 0.3;
+        root.position.z = (t01 - 0.5) * dist;
+      }
     } else if (clip === "wave") {
       set(R[`upper_arm.R`], -2.55, 0, 0.55);
       set(R[`forearm.R`], -0.3, 0, 0.42 * Math.sin(2 * p6));
@@ -795,7 +802,7 @@ function buildCreature(p, cfg, seed) {
     const clip = wrappedPose.clip || "idle";
     const [, cycles] = CLIP_TIMING[clip] || [4, 1];
     const p6 = 2 * Math.PI * cycles * t01;
-    root.position.y = 0;
+    root.position.set(0, 0, 0);
     root.rotation.set(0, 0, 0);
     neckG.rotation.set(0, 0, 0); headG.rotation.set(0, 0, 0);
     for (const k of Object.keys(legs)) { legs[k].upper.rotation.set(0, 0, 0); legs[k].lower.rotation.set(0.08, 0, 0); }
@@ -818,6 +825,11 @@ function buildCreature(p, cfg, seed) {
       headG.rotation.x = 0.04 * Math.sin(p6 + 1.1);
       root.position.y = -(clip === "walk" ? 0.018 : 0.035) * S * Math.abs(Math.sin(p6));
       root.rotation.x = (clip === "run" ? 0.07 : 0.03) * Math.sin(p6);
+      if (p.root_motion) {
+        // Forward is -X for the creature; preview-scaled like the humanoid.
+        const dist = cycles * (clip === "walk" ? 0.8 : 1.5) * S * 0.3;
+        root.position.x = -(t01 - 0.5) * dist;
+      }
     } else if (clip === "sit") {
       const ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
       const s = ss(Math.min(t01 / 0.15, 1)) * (1 - ss(Math.min(Math.max((t01 - 0.88) / 0.12, 0), 1)));

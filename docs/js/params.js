@@ -80,6 +80,8 @@ const E = (name, label, group, options, def) =>
   ({ name, label, group, kind: "select", options, default: def });
 const C = (name, label, group, def) =>
   ({ name, label, group, kind: "color", default: def });
+const B = (name, label, group, def) =>
+  ({ name, label, group, kind: "bool", default: def });
 const opt = (v, l) => ({ value: v, label: l || v });
 
 export const PARAM_DEFS = {
@@ -102,6 +104,7 @@ export const PARAM_DEFS = {
     C("top_color", "Top colour", "Outfit", "#3f7fbf"),
     C("bottom_color", "Bottom colour", "Outfit", "#2e3440"),
     C("shoe_color", "Shoes / accent", "Outfit", "#e8e8e8"),
+    B("root_motion", "Root motion (walk/run)", "Motion", false),
   ],
   robot: [
     F("height", "Height", "Body", 1.1, 2.4, 0.01, 1.8, " m"),
@@ -113,6 +116,7 @@ export const PARAM_DEFS = {
     C("primary_color", "Body colour", "Colours", "#8fa3b8"),
     C("accent_color", "Accent colour", "Colours", "#ff8c42"),
     C("glow_color", "Glow colour", "Colours", "#59d8ff"),
+    B("root_motion", "Root motion (walk/run)", "Motion", false),
   ],
   creature: [
     F("size", "Size", "Body", 0.8, 3.2, 0.01, 1.6, " m"),
@@ -126,6 +130,7 @@ export const PARAM_DEFS = {
     E("ears", "Ears", "Features", ["pointy", "floppy", "round", "none"].map((v) => opt(v)), "pointy"),
     C("fur_color", "Fur colour", "Colours", "#8a6b4a"),
     C("belly_color", "Belly colour", "Colours", "#d9c7a7"),
+    B("root_motion", "Root motion (walk/run)", "Motion", false),
   ],
   car: [
     E("style", "Style", "Body", ["sedan", "suv", "sports", "pickup"].map((v) => opt(v, v.toUpperCase())), "sedan"),
