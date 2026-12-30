@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "name": "Archmage",
+  "slug": "archmage",
+  "generator": "character",
+  "preset": "medium",
+  "seed": 31,
+  "draco": false,
+  "animation": {
+    "clip": "wave",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.78,
+    "muscle": 0.45,
+    "body_weight": 0.35,
+    "head_size": 1.0,
+    "shoulder_width": 1.0,
+    "hip_width": 0.95,
+    "leg_ratio": 0.48,
+    "skin_tone": "#c68863",
+    "eye_color": "#4a3220",
+    "nose_size": 1.0,
+    "jaw_width": 1.0,
+    "hair_style": "long",
+    "hair_color": "#cfcfcf",
+    "hair_length": 0.5,
+    "outfit": "mage",
+    "top_color": "#4b2e6e",
+    "bottom_color": "#2a2133",
+    "shoe_color": "#3a2a1c",
+    "root_motion": false,
+    "animation": "wave"
+  }
+}

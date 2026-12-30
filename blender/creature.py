@@ -329,7 +329,7 @@ def build(recipe, cfg):
     # ------------------------------ Animation ----------------------------- #
     clip = recipe["animation"]["clip"]
     fps = recipe["animation"]["fps"]
-    durations = {"idle": (4.0, 1), "walk": (2.0, 4), "run": (1.6, 4), "sit": (3.0, 1)}
+    durations = {"idle": (4.0, 1), "walk": (2.0, 4), "run": (1.6, 4), "sit": (3.0, 1), "jump": (1.4, 1)}
     duration, cycles = durations.get(clip, (4.0, 1))
     total_frames = max(int(round(duration * fps)) + 1, 2)
     prepare_action(arm, clip)
@@ -401,6 +401,42 @@ def build(recipe, cfg):
             rot["tail.2"] = (0.35 * s, 0, 0.16 * math.sin(p6 - 0.7))
             rot["tail.3"] = (0.4 * s, 0, 0.2 * math.sin(p6 - 1.4))
             root_loc = (0.0, 0.0, -body_r * 0.42 * s)
+        elif clip == "jump":
+            # Crouch -> launch -> airborne tuck -> landing absorption.
+            # Keyframe table: (t, front_up, front_low, back_up, back_low, pitch, height)
+            _keys = [
+                (0.00, 0.00, -0.08, 0.00, -0.08, 0.00, 0.00),
+                (0.22, 0.38, -0.62, 0.34, -0.55, 0.14, -0.05),
+                (0.45, 0.72, -0.18, -0.72, 0.28, -0.22, 0.85),
+                (0.68, 0.55, -0.85, -0.30, -0.55, -0.05, 0.55),
+                (0.85, 0.30, -0.50, 0.25, -0.45, 0.12, -0.04),
+                (1.00, 0.00, -0.08, 0.00, -0.08, 0.00, 0.00),
+            ]
+            def _interp(tt):
+                for i in range(len(_keys) - 1):
+                    a, b = _keys[i], _keys[i + 1]
+                    if a[0] <= tt <= b[0]:
+                        u = (tt - a[0]) / max(b[0] - a[0], 1e-6)
+                        u = u * u * (3 - 2 * u)
+                        return tuple(a[j] + (b[j] - a[j]) * u for j in range(1, 7))
+                return _keys[-1][1:]
+            fu, fl, bu, bl, pitch, hgt = _interp(t)
+            for side in ("R", "L"):
+                rot[f"leg_front_upper.{side}"] = (fu, 0, 0)
+                rot[f"leg_front_lower.{side}"] = (fl, 0, 0)
+                rot[f"leg_back_upper.{side}"] = (bu, 0, 0)
+                rot[f"leg_back_lower.{side}"] = (bl, 0, 0)
+            rot["spine"] = (pitch * 0.6, 0, 0)
+            rot["chest"] = (pitch, 0, 0)
+            rot["neck"] = (-pitch * 0.8, 0, 0)
+            rot["head"] = (-pitch * 0.4, 0, 0)
+            rot["tail.1"] = (0.25 + 0.3 * hgt, 0, 0)
+            rot["tail.2"] = (0.3 + 0.3 * hgt, 0, 0)
+            rot["tail.3"] = (0.35 + 0.25 * hgt, 0, 0)
+            # Parabolic arc peaking mid-flight, plus small crouch/land dips.
+            u_arc = min(max((t - 0.22) / 0.56, 0.0), 1.0)
+            arc = 4 * u_arc * (1 - u_arc) if 0.0 < u_arc < 1.0 else 0.0
+            root_loc = (0.0, 0.0, size * (0.55 * arc) + size * 0.07 * hgt)
         if wings != "none":
             # Wing bones point outward along +/−X with pref_z=world +Z, so local
             # X ~ world +Z: rotate around local X (flap up/down), mirrored per side.
@@ -408,7 +444,7 @@ def build(recipe, cfg):
                 flap_amp, flap_freq = 0.16, 1.0
             elif clip == "walk":
                 flap_amp, flap_freq = 0.10, 2.0
-            elif clip == "run":
+            elif clip in ("run", "jump"):
                 flap_amp, flap_freq = 0.30, 2.0
             else:  # sit: wings folded gently against the back
                 flap_amp, flap_freq = 0.05, 1.0

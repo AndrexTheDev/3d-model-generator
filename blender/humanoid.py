@@ -630,6 +630,53 @@ def build_character_meshes(p, cfg, seed):
             theta_end=2.05, theta_end_front=0.95, noise_amp=0.006, seed=seed + 11,
         )
         skinned(hood, ["head", "neck"], big=True)
+    elif outfit == "mage":
+        # Long robe: fitted top + straight skirt to mid-shin, gold-banded belt,
+        # collar trim and a pointed hat with gold band.
+        torso_loft("RobeTop", waist_z, J["shoulder_z"] + 0.030 * H, 1.14, top_mat, torso_providers)
+        robe_rings = []
+        robe_top_z = hip_z + 0.06 * H
+        robe_bot_z = hip_z - 0.40 * H
+        for i in range(9):
+            tt = i / 8
+            z = robe_top_z + (robe_bot_z - robe_top_z) * tt
+            rx = H * (0.104 + 0.058 * (tt ** 1.3)) * (0.88 + detail * 0.25)
+            robe_rings.append(ellipse_ring(_v(0, 0, z), rx, rx * 0.80, radial))
+        robe = loft("Robe", robe_rings, top_mat, cap_start=False, cap_end=False)
+        skinned(robe, ["hips", "spine", "thigh.R", "thigh.L"], big=True)
+        belt_z = hip_z + 0.10 * H
+        _t_belt = clamp01((belt_z - (hip_z - 0.05 * H)) / max(J["shoulder_z"] + 0.035 * H - (hip_z - 0.05 * H), 1e-6))
+        _brx, _bry, _bcy = torso_radii(_t_belt)
+        belt_rings = []
+        for dz in (-0.020 * H, 0.020 * H):
+            belt_rings.append(ellipse_ring(_v(0, _bcy, belt_z + dz), _brx * 1.24, _bry * 1.24, radial))
+        belt = loft("Sash", belt_rings, gold_mat, cap_start=False, cap_end=False)
+        skinned(belt, ["hips", "spine"], big=True)
+        collar = ellipsoid("Collar", _v(0, 0, J["shoulder_z"] + 0.012 * H),
+                           (H * 0.105, H * 0.078, H * 0.042), bottom_mat,
+                           seg=max(radial, 16), rings=max(int(radial * 0.7), 10))
+        skinned(collar, ["chest", "neck"], big=True)
+        # Pointed hat: wide brim + bent crown + gold band.
+        brim = ellipsoid("HatBrim", _v(0, hr_y * 0.04, head_cz + hr_z * 0.74),
+                         (hr_x * 2.35, hr_y * 2.35, H * 0.016), top_mat,
+                         seg=max(radial, 20), rings=10)
+        skinned(brim, ["head", "neck"], big=True)
+        crown_rings = []
+        hat_h = H * 0.30
+        for i in range(6):
+            tt = i / 5
+            z = head_cz + hr_z * 0.74 + hat_h * tt
+            r = hr_x * (1.55 - 1.15 * (tt ** 1.4))
+            y_off = hr_y * 0.04 + hr_y * 0.55 * (tt ** 2)
+            crown_rings.append(ellipse_ring(_v(0, y_off, z), r, r * 0.92, radial))
+        crown = loft("HatCrown", crown_rings, top_mat, cap_start=True, cap_end=True)
+        skinned(crown, ["head", "neck"], big=True)
+        band_rings = []
+        for dz in (0.0, 0.028 * H):
+            band_rings.append(ellipse_ring(_v(0, hr_y * 0.04, head_cz + hr_z * 0.74 + dz),
+                                           hr_x * 1.60, hr_y * 1.48, radial))
+        band = loft("HatBand", band_rings, gold_mat, cap_start=False, cap_end=False)
+        skinned(band, ["head", "neck"], big=True)
     else:  # casual / sport / formal
         torso_loft("Shirt", waist_z, J["shoulder_z"] + 0.032 * H, 1.09, top_mat, torso_providers)
         if outfit == "formal":
@@ -708,6 +755,10 @@ def build_character_meshes(p, cfg, seed):
             sleeve_tube = tube_along_points(f"SleeveRogue.{side}", [shoulder_ext, elbow, wrist],
                                             [upper_r * 1.55, fore_r * 1.34, fore_r * 0.92], top_mat, seg=radial)
             skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
+        elif outfit == "mage":
+            sleeve_tube = tube_along_points(f"SleeveMage.{side}", [shoulder_ext, elbow, wrist],
+                                            [upper_r * 1.62, fore_r * 1.55, fore_r * 1.72], top_mat, seg=radial)
+            skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
         else:  # formal / fantasy long sleeves
             sleeve_tube = tube_along_points(f"SleeveLong.{side}", [shoulder_ext, elbow, wrist],
                                             [upper_r * 1.52, fore_r * 1.30, fore_r * 0.88], top_mat, seg=radial)
@@ -738,6 +789,8 @@ def build_character_meshes(p, cfg, seed):
         elif outfit == "rogue":
             shell_limb(f"RogueTrouser.{side}", side, hip_top, knee_ext_thigh, thigh_r * 1.30, thigh_r * 0.88, bottom_mat, leg_prov)
             shell_limb(f"RogueBoot.{side}", side, knee_ext_shin, ankle, thigh_r * 0.70, H * 0.038, belt_mat, shin_prov)
+        elif outfit == "mage":
+            shell_limb(f"MageBoot.{side}", side, knee_ext_shin, ankle, thigh_r * 0.68, H * 0.036, bottom_mat, shin_prov)
         else:
             leg_tube = tube_along_points(f"Trouser.{side}", [hip_top, knee, ankle],
                                          [thigh_r * 1.30, thigh_r * 0.84, H * 0.039], bottom_mat, seg=radial)

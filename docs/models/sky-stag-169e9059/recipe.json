@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "name": "Sky Stag",
+  "slug": "sky-stag",
+  "generator": "creature",
+  "preset": "medium",
+  "seed": 11,
+  "draco": false,
+  "animation": {
+    "clip": "walk",
+    "fps": 30
+  },
+  "params": {
+    "size": 1.7,
+    "bulk": 0.5,
+    "neck_length": 0.4,
+    "head_size": 1.0,
+    "leg_length": 0.5,
+    "tail_length": 0.6,
+    "horns": "antlers",
+    "ears": "pointy",
+    "spikes": 0.0,
+    "fur_color": "#7a8ba0",
+    "belly_color": "#cfd8e3",
+    "wings": "large",
+    "root_motion": true,
+    "animation": "walk"
+  }
+}

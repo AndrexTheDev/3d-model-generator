@@ -927,6 +927,41 @@ viewportEl.addEventListener("drop", (e) => {
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
 
+// Shareable design links: the whole recipe rides in the URL hash
+// (#recipe=<base64url>) — no account or server involved, works offline.
+function encodeRecipeLink(recipe) {
+  const json = JSON.stringify(recipe);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeRecipeLink(s) {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  return JSON.parse(decodeURIComponent(escape(atob(padded))));
+}
+$("#btnShareDesign").addEventListener("click", async () => {
+  const url = `${location.origin}${location.pathname}#recipe=${encodeRecipeLink(buildRecipe())}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    setStatus("Design link copied — anyone opening it sees this exact model.", "");
+  } catch {
+    history.replaceState(null, "", `#recipe=${encodeRecipeLink(buildRecipe())}`);
+    setStatus("Link is in the address bar — copy it from there.", "");
+  }
+});
+function applyRecipeFromHash() {
+  const m = location.hash.match(/recipe=([A-Za-z0-9_-]+)/);
+  if (!m) return false;
+  try {
+    const recipe = decodeRecipeLink(m[1]);
+    if (recipe && typeof recipe === "object" && "generator" in recipe) {
+      applyRecipe(recipe);
+      return true;
+    }
+  } catch { /* malformed link — fall through to the draft/default */ }
+  return false;
+}
+
 // Reset the current design to this generator's defaults.
 $("#btnResetDesign").addEventListener("click", () => {
   state.mode = "param";
@@ -1046,6 +1081,28 @@ $$("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 // Init
 // ---------------------------------------------------------------------------
 function init() {
+  if (applyRecipeFromHash()) {
+    $("#modelName").value = state.name;
+    $("#seedInput").value = state.seed;
+    $("#btnRandom").innerHTML = icon("dice", 22);
+    const resetBtn0 = $("#btnResetDesign");
+    resetBtn0.innerHTML = `${icon("rotate", 16)} ${resetBtn0.textContent.trim()}`;
+    state.draco = storeGet("modelforge.draco.v1", false) === true;
+    $("#chkDraco").checked = state.draco;
+    updatePlayBtn();
+    refreshGhUI();
+    renderSaved();
+    refreshRecipeOut();
+    refreshStats();
+    preview.setParametric(state.generator, state.params, state.preset, state.seed);
+    preview.setClip(state.params.animation || "idle");
+    loadGallery();
+    renderLocalGallery();
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register("sw.js").catch(() => { /* http/file contexts */ });
+    }
+    return;
+  }
   const draft = storeGet("modelforge.draft.v1", null);
   if (draft && GENERATORS[draft.generator]) {
     state.generator = draft.generator;
@@ -1059,6 +1116,8 @@ function init() {
   $("#btnRandom").innerHTML = icon("dice", 22);
   const resetBtn = $("#btnResetDesign");
   resetBtn.innerHTML = `${icon("rotate", 16)} ${resetBtn.textContent.trim()}`;
+  const shareBtn = $("#btnShareDesign");
+  if (shareBtn) shareBtn.innerHTML = `${icon("link", 16)} ${shareBtn.textContent.trim()}`;
   state.draco = storeGet("modelforge.draco.v1", false) === true;
   $("#chkDraco").checked = state.draco;
   updatePlayBtn();

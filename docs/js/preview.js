@@ -371,6 +371,7 @@ function buildHumanoid(p, cfg, robot) {
   const bottomM = robot ? skinM : std(p.bottom_color, { rough: 0.8 });
   const shoeM = robot ? darkM : std(p.shoe_color, { rough: 0.5 });
   const leatherM = std("#6b4423", { rough: 0.6 });
+  const goldM = std("#c9a227", { rough: 0.32, metal: 0.85 });
   const hairM = std(p.hair_color, { rough: 0.55 });
   const metalM = std(p.top_color, { rough: 0.32, metal: 0.92 });
 
@@ -410,12 +411,20 @@ function buildHumanoid(p, cfg, robot) {
     const pelvis = mesh(sphere(hipX + thighR * 0.8, seg), outfit === "dress" ? skinM : bottomM, 0, -H * 0.005, 0);
     pelvis.scale.set(1, 0.72, 0.72);
     hips.add(pelvis);
-    if (outfit === "fantasy" || outfit === "rogue") {
-      const belt = mesh(new THREE.TorusGeometry(H * 0.088, H * 0.014, 8, seg * 2), leatherM, 0, H * 0.09, 0);
+    if (outfit === "fantasy" || outfit === "rogue" || outfit === "mage") {
+      const belt = mesh(new THREE.TorusGeometry(H * 0.088, H * 0.014, 8, seg * 2), outfit === "mage" ? goldM : leatherM, 0, H * 0.10, 0);
       belt.rotation.x = Math.PI / 2; belt.scale.set(1.15, 0.78, 1);
       hips.add(belt);
       hips.add(mesh(new THREE.BoxGeometry(H * 0.036, H * 0.026, H * 0.012),
         std("#c9a227", { rough: 0.3, metal: 0.9 }), 0, H * 0.09, H * 0.070));
+    }
+    if (outfit === "mage") {
+      const robeH = H * 0.50;
+      const robeM = std(p.top_color, { rough: 0.8 });
+      robeM.side = THREE.DoubleSide;
+      const robe = mesh(new THREE.CylinderGeometry(H * 0.105, H * 0.168, robeH, seg, 1, true), robeM, 0, -H * 0.17, 0);
+      robe.scale.z = 0.82;
+      hips.add(robe);
     }
     if (outfit === "rogue") {
       // Cape: open-front shell behind the torso, flaring to the hem.
@@ -540,6 +549,20 @@ function buildHumanoid(p, cfg, robot) {
       const hood = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.05), bottomM, 0, hc + headRz * 0.10, -hry * 0.10);
       hood.scale.set(hrx * 1.27, headRz * 1.25, hry * 1.25);
       head.add(hood);
+    } else if (outfit === "mage") {
+      const hatY = hc + headRz * 0.72;
+      const brim = mesh(new THREE.CylinderGeometry(hrx * 2.35, hrx * 2.35, H * 0.016, seg), topM, 0, hatY, -hry * 0.04);
+      brim.scale.z = hry / Math.max(hrx, 1e-6);
+      brim.rotation.x = 0.06;
+      head.add(brim);
+      const crown = mesh(new THREE.ConeGeometry(hrx * 1.5, H * 0.30, seg), topM, 0, hatY + H * 0.145, -hry * 0.10);
+      crown.rotation.x = -0.18;
+      crown.scale.z = hry / Math.max(hrx, 1e-6);
+      head.add(crown);
+      const band = mesh(new THREE.TorusGeometry(hrx * 1.48, H * 0.011, 8, seg * 2), goldM, 0, hatY + H * 0.022, -hry * 0.05);
+      band.rotation.x = Math.PI / 2 - 0.06;
+      band.scale.set(1, hry / Math.max(hrx, 1e-6), 1);
+      head.add(band);
     }
   }
 
@@ -552,7 +575,7 @@ function buildHumanoid(p, cfg, robot) {
     ua.add(uaMesh);
     if (robot) ua.add(mesh(sphere(upperR * 1.3, 14), accentM, 0, 0, 0));
     else {
-      const sleeveLen = ["formal", "fantasy", "scifi", "armor", "rogue"].includes(outfit) ? upperLen : upperLen * 0.55;
+      const sleeveLen = ["formal", "fantasy", "scifi", "armor", "rogue", "mage"].includes(outfit) ? upperLen : upperLen * 0.55;
       const sleeve = mesh(capsule(upperR * 1.3, sleeveLen, seg), outfit === "armor" ? metalM : topM, 0, -sleeveLen / 2, 0);
       ua.add(sleeve);
       if (outfit === "armor") {
@@ -565,7 +588,7 @@ function buildHumanoid(p, cfg, robot) {
     el.add(mesh(sphere(upperR * 0.78, 12), robot ? darkM : skinM, 0, 0, 0));
     const faMesh = mesh(capsule(foreR, foreLen, seg), skinM, 0, -foreLen / 2, 0);
     el.add(faMesh);
-    if (!robot && ["formal", "fantasy", "scifi", "armor", "rogue"].includes(outfit)) {
+    if (!robot && ["formal", "fantasy", "scifi", "armor", "rogue", "mage"].includes(outfit)) {
       el.add(mesh(capsule(foreR * 1.15, foreLen, seg), outfit === "armor" ? metalM : topM, 0, -foreLen / 2, 0));
     }
     const wr = new THREE.Group(); wr.position.y = -foreLen; el.add(wr);
@@ -690,6 +713,39 @@ function buildHumanoid(p, cfg, robot) {
         set(R[`shin.${side}`], 0.18 + 0.22 * Math.max(0, Math.sin(beat + ph)), 0, 0);
       }
       hips.position.y = hipY - 0.018 * H + 0.022 * H * Math.abs(Math.sin(Math.PI * 2 * cycles * t01));
+    } else if (clip === "jump") {
+      // Mirrors the Blender keyframe table: crouch -> launch -> tuck -> land.
+      const keys = [
+        [0.00, 0.00, -0.08, 0.00, -0.08, 0.00, 0.00],
+        [0.22, 0.38, -0.62, 0.34, -0.55, 0.14, -0.05],
+        [0.45, 0.72, -0.18, -0.72, 0.28, -0.22, 0.85],
+        [0.68, 0.55, -0.85, -0.30, -0.55, -0.05, 0.55],
+        [0.85, 0.30, -0.50, 0.25, -0.45, 0.12, -0.04],
+        [1.00, 0.00, -0.08, 0.00, -0.08, 0.00, 0.00],
+      ];
+      let vals = keys[keys.length - 1];
+      for (let i = 0; i < keys.length - 1; i++) {
+        const a = keys[i], b = keys[i + 1];
+        if (t01 >= a[0] && t01 <= b[0]) {
+          let u = (t01 - a[0]) / Math.max(b[0] - a[0], 1e-6);
+          u = u * u * (3 - 2 * u);
+          vals = a.map((v, j) => (j === 0 ? v : v + (b[j] - v) * u));
+          break;
+        }
+      }
+      const [, fu, fl, bu, bl, pitch, hgt] = vals;
+      for (const side of ["R", "L"]) {
+        legs[`front.${side}`].upper.rotation.x = -fu;
+        legs[`front.${side}`].lower.rotation.x = -fl;
+        legs[`back.${side}`].upper.rotation.x = -bu;
+        legs[`back.${side}`].lower.rotation.x = -bl;
+      }
+      root.rotation.x = pitch * 0.7;
+      neckG.rotation.x = -pitch * 0.6;
+      const uArc = Math.min(Math.max((t01 - 0.22) / 0.56, 0), 1);
+      const arc = uArc > 0 && uArc < 1 ? 4 * uArc * (1 - uArc) : 0;
+      root.position.y = S * (0.55 * arc + 0.07 * hgt);
+      tailSegs.forEach((g, i) => { g.rotation.x = -(0.25 + 0.3 * hgt) * (1 - i * 0.15); });
     } else if (clip === "sit") {
       const ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
       const s = ss(Math.min(t01 / 0.12, 1)) * (1 - ss(Math.min(Math.max((t01 - 0.9) / 0.1, 0), 1)));
@@ -870,7 +926,7 @@ function buildCreature(p, cfg, seed) {
     tailSegs.forEach((g, i) => g.rotation.set(0.1 * Math.sin(p6 - i * 0.7), 0.16 * Math.sin(p6 - i * 0.7), 0));
     for (const w of wingGroups) w.g.rotation.set(0, 0, 0);
     if (wingGroups.length) {
-      const [flapAmp, flapFreq] = clip === "idle" ? [0.16, 1.0] : clip === "walk" ? [0.10, 2.0] : clip === "run" ? [0.30, 2.0] : [0.05, 1.0];
+      const [flapAmp, flapFreq] = clip === "idle" ? [0.16, 1.0] : clip === "walk" ? [0.10, 2.0] : clip === "run" || clip === "jump" ? [0.30, 2.0] : [0.05, 1.0];
       const flap = flapAmp * Math.sin(2 * Math.PI * flapFreq * t01 * cycles + 0.6);
       const fold = clip === "sit" ? -0.55 : 0;
       for (const w of wingGroups) w.g.rotation.z = w.s * flap + fold * w.s;

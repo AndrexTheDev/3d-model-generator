@@ -63,6 +63,18 @@ class TestNormalizeRecipe(unittest.TestCase):
         # wings is creature-only
         self.assertNotIn("wings", recipes.PARAM_SPECS["character"])
 
+    def test_mage_outfit_enum(self):
+        r = recipes.normalize_recipe({"generator": "character", "params": {"outfit": "mage"}})
+        self.assertEqual(r["params"]["outfit"], "mage")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"outfit": "wizard"}})
+        self.assertEqual(r["params"]["outfit"], "casual")
+
+    def test_creature_jump_clip(self):
+        r = recipes.normalize_recipe({"generator": "creature", "animation": {"clip": "jump"}})
+        self.assertEqual(r["animation"]["clip"], "jump")
+        r = recipes.normalize_recipe({"generator": "creature", "animation": {"clip": "wave"}})
+        self.assertEqual(r["animation"]["clip"], "idle")
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

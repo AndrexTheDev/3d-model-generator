@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "Archmage",
+  "slug": "archmage",
+  "generator": "character",
+  "preset": "medium",
+  "seed": 31,
+  "animation": {
+    "clip": "wave",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.78,
+    "build": "slim",
+    "skin_color": "#d9a17c",
+    "hair_color": "#cfcfcf",
+    "hair_style": "long",
+    "top_color": "#4b2e6e",
+    "bottom_color": "#2a2133",
+    "shoe_color": "#3a2a1c",
+    "outfit": "mage",
+    "animation": "wave"
+  }
+}

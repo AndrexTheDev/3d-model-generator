@@ -63,7 +63,7 @@ PRESET_TABLE = {
 ANIMATION_CLIPS = {
     "character": ("idle", "walk", "run", "wave", "jump", "dance", "sit", "talk"),
     "robot": ("idle", "walk", "wave", "jump", "dance"),
-    "creature": ("idle", "walk", "run", "sit"),
+    "creature": ("idle", "walk", "run", "sit", "jump"),
     "car": ("idle", "drive", "turntable"),
     "sword": ("idle", "spin", "float"),
     "tree": ("idle", "sway", "spin"),
@@ -112,7 +112,7 @@ PARAM_SPECS = {
         "hair_color": _color("#2b211c"),
         "hair_length": _f(0.0, 1.0, 0.5),
         "outfit": _enum(
-            ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue"), "casual"
+            ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue", "mage"), "casual"
         ),
         "top_color": _color("#3f7fbf"),
         "bottom_color": _color("#2e3440"),

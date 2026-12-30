@@ -235,11 +235,10 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
 
 ## 9. Roadmap
 
-1. **MPFB2 backend (optional)** — detect a pinned MPFB2 + system-assets pack
-   in the Blender cache; run a headless script that builds the human from
-   the same recipe fields (height/weight/muscle/skin/hair/clothes/rig =
-   GameEngine) and then reuse this pipeline’s animation/export. Feature-flagged
-   so default builds remain asset-free.
+1. **MPFB2 backend (optional)** — scaffolded (§10.10): pinned setup script,
+   headless build script and a manual-only workflow exist; not yet exercised
+   in CI (local pip-`bpy` cannot install extensions). Animation-clip
+   retargeting to the GameEngine rig remains open.
 2. **Draco compression** — done (§10.7).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
 4. **Root-motion walk/run** variants — done (§10.6).
@@ -372,6 +371,40 @@ mantle with gold clasp, deep hood, long sleeves, trousers and leather boots
 fixed two pre-existing issues found while testing: roomier long sleeves for
 formal/fantasy/rogue (skin no longer pokes through) and a larger fantasy
 tunic (removes a small skin artefact at the front hem).
+
+### 10.9 Creature jump, Mage outfit, share links, gallery showcase
+
+Creature `jump` clip: keyframed crouch → launch → airborne tuck → landing
+with a parabolic root arc (~0.55·size peak; measured +1.0 m for size 1.7 in
+Blender), mirrored in the browser preview; strong wing flap while airborne.
+New character outfit `mage`: fitted robe top + straight robe skirt to
+mid-shin, gold sash, collar trim, wide bell sleeves, pointed hat (brim,
+bent crown, gold band) — Blender and preview. Share links: "Copy link to
+this design" puts the full recipe in a `#recipe=<base64url>` URL hash; the
+hash wins over the local draft on load (sanitized like any import), so a
+design can be shared without an account or server. The published gallery
+now showcases four models (Demo Hero, Shadow Rogue, Sky Stag with wings +
+root motion, Archmage), each with a Cycles thumbnail.
+
+### 10.10 MPFB2 photoreal path (experimental scaffold)
+
+Probe results (2026-12-30): MPFB2 master (pinned commit `894957c`) is ~46 MB
+as a codeload zip and ships its own base mesh + targets; the makehuman
+system-assets pack (skins/hair/clothes .mhclo) is a separate download.
+MPFB2 >= 0.9 is a Blender *extension* — the pip `bpy` module used locally
+cannot install it (`package_install_files` ops absent; legacy addon enable
+fails with "package does not name an extension"), so verification must
+happen with a real Blender binary in CI. Deliverables: `tools/setup_mpfb.sh`
+(downloads the pinned MPFB2, builds/installs the extension, probes the
+Python API), `tools/mpfb_build_human.py` (recipe → MPFB human: macro
+targets for height/weight/muscle/age, GAMEENGINE skin, `game_engine` rig,
+optional hair/clothes assets, exact-height scaling, .blend + .glb export)
+and `.github/workflows/photoreal.yml` (manual dispatch only, artifact
+upload; deliberately separate from the default pipeline). Open follow-ups:
+first CI run to shake out extension-install differences between Blender
+versions, system-assets pack wiring, and retargeting ModelForge clips onto
+the GameEngine rig (MPFB2 ships bone-mapping CSVs under
+`src/build_utilities/translate_game_engine_to_rigify.csv`).
 
 ## 11. References
 

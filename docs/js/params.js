@@ -22,7 +22,7 @@ export const GENERATORS = {
   creature: {
     label: "Creature", icon: "creature",
     blurb: "Quadruped animal with horns, antlers, spikes and tail.",
-    clips: ["idle", "walk", "run", "sit"],
+    clips: ["idle", "walk", "run", "sit", "jump"],
   },
   car: {
     label: "Car", icon: "car",
@@ -70,6 +70,7 @@ export const ICONS = {
   trash: "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7.5 7.5 0 0 0-2-1.2L14.6 3H9.4L9 5.7a7.5 7.5 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 0 0 2 1.2l.4 2.7h5.2l.4-2.7a7.5 7.5 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2Z",
   check: "M4 12.5 9.5 18 20 6.5",
+  link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-1.5 1.5M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 1 0 6 6l1.5-1.5",
   external: "M14 4h6v6M20 4 11 13M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4",
 };
 
@@ -100,7 +101,7 @@ export const PARAM_DEFS = {
     E("hair_style", "Hair style", "Hair", ["short", "long", "ponytail", "bun", "mohawk", "curly", "bald"].map((v) => opt(v)), "short"),
     C("hair_color", "Hair colour", "Hair", "#2b211c"),
     F("hair_length", "Hair length", "Hair", 0, 1, 0.01, 0.5),
-    E("outfit", "Outfit", "Outfit", ["casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue"].map((v) => opt(v, { casual: "Casual (tee + pants)", sport: "Sport", formal: "Formal (shirt + blazer)", fantasy: "Fantasy (tunic + boots)", armor: "Armor + helmet", dress: "Dress", scifi: "Sci-fi suit", rogue: "Rogue (hood + cloak)" }[v])), "casual"),
+    E("outfit", "Outfit", "Outfit", ["casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue", "mage"].map((v) => opt(v, { casual: "Casual (tee + pants)", sport: "Sport", formal: "Formal (shirt + blazer)", fantasy: "Fantasy (tunic + boots)", armor: "Armor + helmet", dress: "Dress", scifi: "Sci-fi suit", rogue: "Rogue (hood + cloak)", mage: "Mage (robe + hat)" }[v])), "casual"),
     C("top_color", "Top colour", "Outfit", "#3f7fbf"),
     C("bottom_color", "Bottom colour", "Outfit", "#2e3440"),
     C("shoe_color", "Shoes / accent", "Outfit", "#e8e8e8"),
