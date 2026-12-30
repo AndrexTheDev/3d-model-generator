@@ -1,0 +1,64 @@
+import importlib.util
+import os
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PATH = os.path.join(HERE, "..", "blender", "recipes.py")
+spec = importlib.util.spec_from_file_location("pmg_recipes", PATH)
+recipes = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(recipes)
+
+
+class TestNormalizeRecipe(unittest.TestCase):
+    def test_defaults_for_every_generator(self):
+        for gen in recipes.GENERATORS:
+            recipe = recipes.normalize_recipe({"generator": gen})
+            self.assertEqual(recipe["generator"], gen)
+            self.assertEqual(recipe["preset"], "medium")
+            for name, spec_tuple in recipes.PARAM_SPECS[gen].items():
+                self.assertIn(name, recipe["params"])
+                self.assertEqual(recipe["params"][name], spec_tuple[3])
+
+    def test_unknown_generator_falls_back(self):
+        recipe = recipes.normalize_recipe({"generator": "nope"})
+        self.assertEqual(recipe["generator"], "character")
+
+    def test_values_are_clamped(self):
+        recipe = recipes.normalize_recipe({
+            "generator": "character",
+            "params": {"height": 99.0, "muscle": -5, "hair_style": " mohawk ", "skin_tone": "red"},
+        })
+        self.assertEqual(recipe["params"]["height"], 2.2)
+        self.assertEqual(recipe["params"]["muscle"], 0.0)
+        # unknown enum and bad colour fall back to defaults
+        self.assertEqual(recipe["params"]["hair_style"], "short")
+        self.assertEqual(recipe["params"]["skin_tone"], "#c68863")
+
+    def test_animation_clip_validated_against_generator(self):
+        recipe = recipes.normalize_recipe({"generator": "car", "params": {"animation": "walk"}})
+        self.assertEqual(recipe["animation"]["clip"], "idle")
+        recipe = recipes.normalize_recipe({"generator": "car", "animation": {"clip": "drive", "fps": 999}})
+        self.assertEqual(recipe["animation"]["clip"], "drive")
+        self.assertEqual(recipe["animation"]["fps"], 60)
+
+    def test_animation_dict_does_not_clobber_param(self):
+        recipe = recipes.normalize_recipe({
+            "generator": "character",
+            "animation": {"clip": "wave", "fps": 30},
+            "params": {"animation": "dance"},
+        })
+        self.assertEqual(recipe["animation"]["clip"], "dance")
+
+    def test_slug_and_seed(self):
+        recipe = recipes.normalize_recipe({"name": "My Cool Hero!!", "seed": -1})
+        self.assertEqual(recipe["slug"], "my-cool-hero")
+        self.assertGreaterEqual(recipe["seed"], 0)
+
+    def test_preset_config(self):
+        cfg = recipes.preset_config("ultra")
+        self.assertGreater(cfg["target_tris"], recipes.preset_config("low")["target_tris"])
+        self.assertEqual(recipes.preset_config("bogus"), recipes.preset_config("medium"))
+
+
+if __name__ == "__main__":
+    unittest.main()

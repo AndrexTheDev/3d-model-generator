@@ -1,0 +1,233 @@
+name: Generate 3D Model
+
+# Builds a procedural model with headless Blender and publishes the GLB to
+# the static site (docs/models/). Triggered by:
+#   1. The website (workflow_dispatch with a user token), or
+#   2. Manually from the Actions tab, or
+#   3. Pushing a recipe file to requests/*.json (no-token manual path).
+# All on free GitHub-hosted CPU runners. No GPU is used anywhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Model name"
+        required: true
+        default: "Untitled Model"
+        type: string
+      generator:
+        description: "Generator: character, robot, creature, car, sword, tree, rock"
+        required: true
+        default: "character"
+        type: string
+      preset:
+        description: "Quality preset"
+        required: true
+        default: "medium"
+        type: choice
+        options: [low, medium, high, ultra]
+      seed:
+        description: "Random seed (deterministic per seed)"
+        required: true
+        default: "42"
+        type: string
+      animation:
+        description: "Animation clip (idle, walk, run, wave, jump, dance, sit, talk, drive, spin, float, sway, turntable)"
+        required: true
+        default: "idle"
+        type: string
+      params_json:
+        description: "Optional JSON object with generator params (overrides the fields above where set)"
+        required: false
+        default: ""
+        type: string
+      publish:
+        description: "Publish the model into the website gallery"
+        required: true
+        default: true
+        type: boolean
+      blender_version:
+        description: "Blender version (linux-x64 portable build)"
+        required: true
+        default: "4.5.0"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "requests/*.json"
+      - "blender/**"
+      - "tools/**"
+      - ".github/workflows/generate.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model-generation
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      model_id: ${{ steps.publish.outputs.model_id }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve recipe
+        id: recipe
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          IN_NAME: ${{ inputs.name }}
+          IN_GENERATOR: ${{ inputs.generator }}
+          IN_PRESET: ${{ inputs.preset }}
+          IN_SEED: ${{ inputs.seed }}
+          IN_ANIMATION: ${{ inputs.animation }}
+          IN_PARAMS_JSON: ${{ inputs.params_json }}
+        run: |
+          set -euo pipefail
+          mkdir -p .build out
+          if [ -n "${IN_PARAMS_JSON:-}" ]; then
+            python3 tools/make_recipe.py \
+              --generator "${IN_GENERATOR:-character}" \
+              --preset "${IN_PRESET:-medium}" \
+              --name "${IN_NAME:-Untitled Model}" \
+              --seed "${IN_SEED:-42}" \
+              --animation "${IN_ANIMATION:-idle}" \
+              --params-json "${IN_PARAMS_JSON}" \
+              --out .build/recipe.json
+            echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            RECIPE_FILE="$(ls -t requests/*.json 2>/dev/null | head -n 1 || true)"
+            if [ -n "$RECIPE_FILE" ]; then
+              echo "Using pushed recipe: $RECIPE_FILE"
+              cp "$RECIPE_FILE" .build/recipe.json
+            else
+              echo "No recipe file in requests/ — falling back to defaults."
+              python3 tools/make_recipe.py --generator character --preset medium \
+                --name "Untitled Model" --seed 42 --animation idle --out .build/recipe.json
+            fi
+            echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/make_recipe.py \
+              --generator "${IN_GENERATOR:-character}" \
+              --preset "${IN_PRESET:-medium}" \
+              --name "${IN_NAME:-Untitled Model}" \
+              --seed "${IN_SEED:-42}" \
+              --animation "${IN_ANIMATION:-idle}" \
+              --out .build/recipe.json
+            echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
+          fi
+          cat .build/recipe.json
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: .build/blender
+          key: blender-${{ inputs.blender_version || '4.5.0' }}-linux-x64-v1
+
+      - name: Download Blender (official portable build, checksum-verified)
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          BLENDER_VERSION: ${{ inputs.blender_version || '4.5.0' }}
+        run: |
+          set -euo pipefail
+          SERIES="${BLENDER_VERSION%.*}"
+          BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
+          mkdir -p .build
+          curl -fsSL --retry 3 -o .build/blender.tar.xz "${BASE}.tar.xz"
+          curl -fsSL --retry 3 -o .build/blender.sha256 "${BASE}.sha256"
+          grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" .build/blender.sha256 | sha256sum -c -
+          mkdir -p .build/blender
+          tar -xJf .build/blender.tar.xz -C .build/blender --strip-components=1
+          .build/blender/blender --version | head -n 2
+
+      - name: Build model with headless Blender
+        run: |
+          set -euo pipefail
+          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          test -n "$BLENDER_BIN"
+          "$BLENDER_BIN" --background --factory-startup \
+            --python blender/generate.py -- \
+            --recipe "${{ steps.recipe.outputs.recipe }}" \
+            --output-dir out
+          ls -lh out
+
+      - name: Validate GLB
+        run: |
+          set -euo pipefail
+          GLB_FILE="$(ls out/*.glb | head -n 1)"
+          python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-model
+          path: out/
+          retention-days: 30
+
+      - name: Publish model to the website
+        id: publish
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        run: |
+          set -euo pipefail
+          python3 tools/publish_model.py --input-dir out --repo-root . | tee .build/publish.txt
+          MODEL_ID="$(grep -o 'id=[^ ]*' .build/publish.txt | cut -d= -f2)"
+          echo "model_id=$MODEL_ID" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/models
+          if git diff --cached --quiet; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing new to publish."
+          else
+            git commit -m "chore(models): publish generated model ${MODEL_ID}"
+            # actions/checkout leaves a detached HEAD, so push explicitly.
+            git push origin "HEAD:${{ github.ref_name }}"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "## Generated model"
+            echo ""
+            echo '```json'
+            cat out/validation.json 2>/dev/null || echo "validation unavailable"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-pages:
+    needs: generate
+    if: ${{ needs.generate.outputs.published == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out latest main (including the just-published model)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

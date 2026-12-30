@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ModelForge 3D — Free Procedural 3D Model Generator</title>
+  <meta name="description" content="Create your own procedural 3D models with animation for free. Customise characters, robots, creatures, cars and props in your browser, then build high-quality GLB models with headless Blender on GitHub Actions. Open source, no installs, no cost.">
+  <meta name="theme-color" content="#0b0e13">
+  <meta property="og:title" content="ModelForge 3D — Free Procedural 3D Model Generator">
+  <meta property="og:description" content="Design characters and more in your browser. Real models are built for free by Blender on GitHub Actions.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body data-tab="preview">
+  <a class="skip-link" href="#panel-customize">Skip to customiser</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5ZM4 7l8 4.5L20 7M12 11.5V21"/></svg>
+      </span>
+      <div>
+        <h1>ModelForge <span>3D</span></h1>
+        <p>Free procedural 3D models with animation — designed in your browser, built by Blender on GitHub Actions.</p>
+      </div>
+    </div>
+    <nav class="top-links" aria-label="Project links">
+      <a href="PIPELINE.md" target="_blank" rel="noopener">How the pipeline works</a>
+      <a href="https://github.com/AndrexTheDev/3d-model-generator" target="_blank" rel="noopener" class="github-link">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.25.8-.55v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.45-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.75.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 1.7.4.35.8 1.05.8 2.1v3.1c0 .3.2.65.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.7 18.3.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <!-- =========================== CUSTOMISE =========================== -->
+    <section id="panel-customize" class="panel" data-panel="customize" aria-label="Customise your model">
+      <h2 class="panel-title"><span class="step-dot">1</span> Customise</h2>
+
+      <fieldset class="field-group">
+        <legend>What do you want to build?</legend>
+        <div id="generatorGrid" class="generator-grid" role="radiogroup" aria-label="Model type"></div>
+        <p id="generatorBlurb" class="blurb"></p>
+      </fieldset>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="modelName">Model name</label>
+          <input id="modelName" type="text" value="Demo Hero" maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="seedInput">Seed</label>
+          <div class="seed-row">
+            <input id="seedInput" type="number" value="42" min="0" max="2147483646" step="1">
+            <button id="btnRandom" type="button" class="icon-btn" title="Randomise design" aria-label="Randomise design"></button>
+          </div>
+        </div>
+      </div>
+
+      <fieldset class="field-group">
+        <legend>Quality preset</legend>
+        <div id="presetChips" class="preset-chips" role="radiogroup" aria-label="Quality preset"></div>
+        <p id="presetDesc" class="blurb"></p>
+      </fieldset>
+
+      <div id="paramControls"></div>
+    </section>
+
+    <!-- ============================ PREVIEW ============================ -->
+    <section id="panel-preview" class="panel preview-panel" data-panel="preview" aria-label="3D preview">
+      <div class="viewport-wrap" id="viewport">
+        <div id="gl" aria-label="Interactive 3D preview. Drag to orbit, scroll or pinch to zoom."></div>
+        <span id="modeBadge" class="mode-badge">Live preview</span>
+        <div class="viewport-tools">
+          <button id="btnPlay" type="button" class="tool-btn" aria-label="Pause animation" title="Play / pause"></button>
+          <button id="btnWire" type="button" class="tool-btn" aria-label="Toggle wireframe" title="Wireframe" aria-pressed="false"></button>
+          <button id="btnRotate" type="button" class="tool-btn" aria-label="Toggle auto-rotate" title="Auto-rotate" aria-pressed="false"></button>
+          <button id="btnResetCam" type="button" class="tool-btn" aria-label="Reset camera" title="Reset camera"></button>
+        </div>
+        <div id="viewportLoading" class="viewport-loading" hidden>Loading model…</div>
+        <button id="btnBackDesigner" type="button" class="back-designer" hidden>Back to designer preview</button>
+        <div id="clipBar" class="clip-bar" role="radiogroup" aria-label="Animation clip"></div>
+      </div>
+      <div class="model-stats" id="modelStats"></div>
+      <p class="preview-note">Instant browser preview. Your final model is built frame-by-frame by Blender (details, skinning, PBR textures, real animation) when you press <strong>Build</strong>.</p>
+    </section>
+
+    <!-- ============================= BUILD ============================= -->
+    <section id="panel-build" class="panel" data-panel="build" aria-label="Build your model">
+      <h2 class="panel-title"><span class="step-dot">2</span> Build &amp; download</h2>
+      <p class="blurb">Your design is a small <em>recipe</em>. GitHub Actions runs Blender headless and publishes a ready-to-use <strong>.glb</strong> model (with animation) into the gallery below — completely free, no install.</p>
+
+      <button id="btnDispatch" type="button" class="btn primary big">
+        <span class="btn-icon" data-icon="rocket"></span> Build with GitHub Actions
+      </button>
+      <p id="buildStatus" class="build-status" role="status" aria-live="polite"></p>
+      <p id="buildRunLine" class="build-status" hidden><a id="buildRunLink" href="#" target="_blank" rel="noopener">Watch the build on GitHub →</a></p>
+
+      <details id="tokenDetails" class="details-card">
+        <summary>Connect GitHub for one-tap builds <span id="tokenState" class="token-state">not connected</span></summary>
+        <div class="details-body">
+          <p>GitHub Pages cannot trigger builds by itself. Connect a <strong>fine-grained personal token</strong> that lives <strong>only in this browser</strong> (never sent anywhere except api.github.com, never committed):</p>
+          <ol class="mini-steps">
+            <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Settings → Personal access tokens → Fine-grained</a>.</li>
+            <li>Resource owner: <strong>your account</strong>. Repository access: <strong>only this repo</strong>.</li>
+            <li>Permissions: <strong>Actions → Read and write</strong>, <strong>Contents → Read and write</strong>.</li>
+            <li>Paste the token here and save. Done — future builds are one tap.</li>
+          </ol>
+          <div class="field">
+            <label for="ghOwner">Owner</label>
+            <input id="ghOwner" type="text" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="ghRepo">Repository</label>
+            <input id="ghRepo" type="text" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="ghToken">Token</label>
+            <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+          </div>
+          <div class="btn-row">
+            <button id="btnSaveToken" type="button" class="btn">Save in this browser</button>
+            <button id="btnClearToken" type="button" class="btn ghost">Remove</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="manual-build">
+        <h3>No token? Build manually</h3>
+        <ol class="mini-steps">
+          <li><button id="btnDownloadRecipe2" type="button" class="linklike">Download the recipe</button> (button below works too).</li>
+          <li>Open the <a id="requestsLink" href="https://github.com/AndrexTheDev/3d-model-generator/tree/main/requests" target="_blank" rel="noopener">requests folder</a> in your repo.</li>
+          <li>Upload it as <code>latest.json</code> and commit — Actions starts automatically.</li>
+        </ol>
+      </div>
+
+      <div class="btn-row wrap">
+        <button id="btnDownloadRecipe" type="button" class="btn">
+          <span class="btn-icon" data-icon="download"></span> Recipe (.json)
+        </button>
+        <button id="btnCopyRecipe" type="button" class="btn ghost">
+          <span class="btn-icon" data-icon="copy"></span> Copy recipe
+        </button>
+      </div>
+
+      <details class="details-card">
+        <summary>Recipe preview</summary>
+        <pre id="recipeOut" class="recipe-out" tabindex="0"></pre>
+      </details>
+
+      <div class="saved-section">
+        <div class="saved-head">
+          <h3>Saved designs</h3>
+          <button id="btnSaveDesign" type="button" class="btn small">
+            <span class="btn-icon" data-icon="save"></span> Save current
+          </button>
+        </div>
+        <ul id="savedList" class="saved-list"></ul>
+        <p id="savedEmpty" class="blurb">No saved designs yet — they are stored only in this browser.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================ GALLERY ============================ -->
+  <section id="panel-gallery" class="panel gallery-section" data-panel="gallery" aria-label="Your generated models">
+    <div class="gallery-head">
+      <h2 class="panel-title"><span class="step-dot">3</span> Your generated models</h2>
+      <button id="btnRefreshGallery" type="button" class="btn small ghost">Refresh gallery</button>
+    </div>
+    <div id="galleryGrid" class="gallery-grid"></div>
+    <p id="galleryEmpty" class="blurb gallery-empty">
+      Nothing here yet. Customise a model, press <strong>Build with GitHub Actions</strong>, wait a few minutes,
+      then refresh this gallery — your finished <strong>.glb</strong> (with animation) will appear here, ready to view and download.
+    </p>
+  </section>
+
+  <footer class="footer">
+    <p>ModelForge 3D — open source (MIT). Models are generated by Blender (GPL) on free GitHub Actions runners and published via GitHub Pages. No account, no uploads, no tracking: your recipes stay yours.</p>
+  </footer>
+
+  <nav class="mobile-tabs" aria-label="Sections">
+    <button type="button" data-tab="preview" aria-pressed="true"><span data-icon="eye"></span>Preview</button>
+    <button type="button" data-tab="customize" aria-pressed="false"><span data-icon="gear"></span>Design</button>
+    <button type="button" data-tab="build" aria-pressed="false"><span data-icon="rocket"></span>Build</button>
+    <button type="button" data-tab="gallery" aria-pressed="false"><span data-icon="grid"></span>Models</button>
+  </nav>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

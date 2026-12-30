@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/models/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile Python sources
+        run: |
+          set -euo pipefail
+          python3 -m py_compile blender/*.py tools/*.py tests/*.py
+          echo "py_compile OK"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          for f in docs/js/*.js; do
+            cp "$f" /tmp/check.mjs
+            node --check /tmp/check.mjs
+            echo "OK $f"
+          done
+
+      - name: Smoke-test every generator recipe
+        run: |
+          set -euo pipefail
+          for gen in character robot creature car sword tree rock; do
+            python3 tools/make_recipe.py --generator "$gen" --preset low --name "CI $gen" --seed 1 --out - > /dev/null
+            echo "recipe OK: $gen"
+          done
+          python3 -m json.tool schema/recipe.schema.json > /dev/null
+          python3 -m json.tool docs/models/index.json > /dev/null
+          python3 -m json.tool examples/hero-character.json > /dev/null
+          echo "JSON OK"

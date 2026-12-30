@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "Knight's Blade",
+  "slug": "knight-s-blade",
+  "generator": "sword",
+  "preset": "high",
+  "seed": 9,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "blade_length": 1.1,
+    "blade_width": 0.07,
+    "curve": 0.1,
+    "guard_style": "gem",
+    "grip_color": "#5a3a22",
+    "blade_color": "#c9ced6",
+    "gem_color": "#e03a4e",
+    "animation": "spin"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "ModelForge 3D — Procedural Model Generator",
+  "short_name": "ModelForge 3D",
+  "description": "Design procedural 3D models with animation in your browser; build them for free with Blender on GitHub Actions.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0b0e13",
+  "theme_color": "#0b0e13",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,15 @@
+# Blender / build output (CI uploads these as artifacts instead)
+*.blend1
+out/
+.build/
+__pycache__/
+*.pyc
+
+# Local tooling
+.venv/
+node_modules/
+.DS_Store
+
+# Never commit tokens or local settings
+*.token
+.env

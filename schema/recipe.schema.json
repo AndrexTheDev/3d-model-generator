@@ -1,0 +1,643 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/AndrexTheDev/3d-model-generator/main/schema/recipe.schema.json",
+  "title": "ModelForge 3D recipe",
+  "description": "A model recipe: the hand-off format between the website, GitHub Actions and Blender. Ranges/enums mirror blender/recipes.py (values outside ranges are clamped by the generator).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "generator",
+    "params"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ],
+      "default": 1
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 80,
+      "default": "Untitled Model"
+    },
+    "generator": {
+      "type": "string",
+      "enum": [
+        "character",
+        "robot",
+        "creature",
+        "car",
+        "sword",
+        "tree",
+        "rock"
+      ]
+    },
+    "preset": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "ultra"
+      ],
+      "default": "medium"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 42
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clip": {
+          "type": "string",
+          "default": "idle"
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 60,
+          "default": 30
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "Generator-specific parameters; use the sub-schema for your generator (oneOf).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/character"
+        },
+        {
+          "$ref": "#/$defs/robot"
+        },
+        {
+          "$ref": "#/$defs/creature"
+        },
+        {
+          "$ref": "#/$defs/car"
+        },
+        {
+          "$ref": "#/$defs/sword"
+        },
+        {
+          "$ref": "#/$defs/tree"
+        },
+        {
+          "$ref": "#/$defs/rock"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "character": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 2.2,
+          "default": 1.75
+        },
+        "muscle": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.45
+        },
+        "body_weight": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.35
+        },
+        "head_size": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.35,
+          "default": 1.0
+        },
+        "shoulder_width": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.45,
+          "default": 1.0
+        },
+        "hip_width": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.5,
+          "default": 0.95
+        },
+        "leg_ratio": {
+          "type": "number",
+          "minimum": 0.38,
+          "maximum": 0.58,
+          "default": 0.48
+        },
+        "skin_tone": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#c68863"
+        },
+        "eye_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#4a3220"
+        },
+        "nose_size": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.6,
+          "default": 1.0
+        },
+        "jaw_width": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.3,
+          "default": 1.0
+        },
+        "hair_style": {
+          "type": "string",
+          "enum": [
+            "short",
+            "long",
+            "ponytail",
+            "bun",
+            "mohawk",
+            "curly",
+            "bald"
+          ],
+          "default": "short"
+        },
+        "hair_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#2b211c"
+        },
+        "hair_length": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "outfit": {
+          "type": "string",
+          "enum": [
+            "casual",
+            "sport",
+            "formal",
+            "fantasy",
+            "armor",
+            "dress",
+            "scifi"
+          ],
+          "default": "casual"
+        },
+        "top_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#3f7fbf"
+        },
+        "bottom_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#2e3440"
+        },
+        "shoe_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#e8e8e8"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "walk",
+            "run",
+            "wave",
+            "jump",
+            "dance",
+            "sit",
+            "talk"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number",
+          "minimum": 1.1,
+          "maximum": 2.4,
+          "default": 1.8
+        },
+        "bulk": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "head_style": {
+          "type": "string",
+          "enum": [
+            "round",
+            "box",
+            "visor"
+          ],
+          "default": "round"
+        },
+        "antenna": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.6
+        },
+        "primary_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#8fa3b8"
+        },
+        "accent_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#ff8c42"
+        },
+        "glow_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#59d8ff"
+        },
+        "arm_tool": {
+          "type": "string",
+          "enum": [
+            "hands",
+            "claws",
+            "blaster"
+          ],
+          "default": "hands"
+        },
+        "leg_style": {
+          "type": "string",
+          "enum": [
+            "biped",
+            "digitigrade"
+          ],
+          "default": "biped"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "walk",
+            "wave",
+            "jump",
+            "dance"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "creature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 3.2,
+          "default": 1.6
+        },
+        "bulk": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "neck_length": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.4
+        },
+        "head_size": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.5,
+          "default": 1.0
+        },
+        "leg_length": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "tail_length": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.6
+        },
+        "horns": {
+          "type": "string",
+          "enum": [
+            "none",
+            "small",
+            "large",
+            "antlers"
+          ],
+          "default": "small"
+        },
+        "ears": {
+          "type": "string",
+          "enum": [
+            "pointy",
+            "floppy",
+            "round",
+            "none"
+          ],
+          "default": "pointy"
+        },
+        "spikes": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.0
+        },
+        "fur_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#8a6b4a"
+        },
+        "belly_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#d9c7a7"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "walk",
+            "run",
+            "sit"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "car": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "length": {
+          "type": "number",
+          "minimum": 3.0,
+          "maximum": 6.0,
+          "default": 4.3
+        },
+        "width": {
+          "type": "number",
+          "minimum": 1.5,
+          "maximum": 2.2,
+          "default": 1.85
+        },
+        "body_height": {
+          "type": "number",
+          "minimum": 0.45,
+          "maximum": 0.95,
+          "default": 0.62
+        },
+        "cabin_pos": {
+          "type": "number",
+          "minimum": -0.35,
+          "maximum": 0.35,
+          "default": 0.0
+        },
+        "wheel_size": {
+          "type": "number",
+          "minimum": 0.7,
+          "maximum": 1.4,
+          "default": 1.0
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "sedan",
+            "suv",
+            "sports",
+            "pickup"
+          ],
+          "default": "sedan"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#b03030"
+        },
+        "glass_tint": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#18222e"
+        },
+        "spoiler": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.0
+        },
+        "rim_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#c8ccd2"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "drive",
+            "turntable"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "sword": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "blade_length": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.6,
+          "default": 1.0
+        },
+        "blade_width": {
+          "type": "number",
+          "minimum": 0.04,
+          "maximum": 0.12,
+          "default": 0.07
+        },
+        "curve": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.15
+        },
+        "guard_style": {
+          "type": "string",
+          "enum": [
+            "cross",
+            "round",
+            "gem"
+          ],
+          "default": "cross"
+        },
+        "grip_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#5a3a22"
+        },
+        "blade_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#c9ced6"
+        },
+        "gem_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#e03a4e"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "spin",
+            "float"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number",
+          "minimum": 1.5,
+          "maximum": 8.0,
+          "default": 3.5
+        },
+        "trunk_thickness": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.8,
+          "default": 1.0
+        },
+        "branches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12,
+          "default": 5
+        },
+        "foliage_density": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.6
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "leafy",
+            "pine",
+            "cherry",
+            "autumn"
+          ],
+          "default": "leafy"
+        },
+        "leaf_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#4a7c3a"
+        },
+        "leaf_color_2": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#6fa653"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "sway",
+            "spin"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    },
+    "rock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "rock",
+            "crystal",
+            "cluster"
+          ],
+          "default": "rock"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 3.0,
+          "default": 1.2
+        },
+        "jagged": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.5
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#8d8577"
+        },
+        "crystal_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#7a5fd0"
+        },
+        "animation": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "spin",
+            "float"
+          ],
+          "default": "idle"
+        }
+      },
+      "required": []
+    }
+  }
+}

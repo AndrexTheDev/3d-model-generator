@@ -1,1 +1,271 @@
-# 3d-model-generator
+# ModelForge 3D — Free Procedural 3D Model Generator
+
+Create your own procedural **3D models with animation** — characters, robots,
+creatures, cars, swords, trees, rocks and crystals — designed in your browser
+and built for real by **headless Blender on GitHub Actions**, then published
+back to this website as ready-to-use **GLB** files.
+
+- **100% free**: GitHub Pages hosting + GitHub Actions builds (public repo) + Blender (GPL). No installs, no accounts on third-party services, no paid APIs.
+- **No computer needed**: everything runs on GitHub's free CPU runners. Your phone is enough to design and trigger a build.
+- **Open source** (MIT): every generator is plain Python (`bpy`), every recipe is a small JSON file you own.
+- **Mobile & desktop**: the site is a single-page app with a touch-first tab layout on phones and a three-column studio layout on desktop.
+
+> **Live site:** after deploying (see below) your site is at
+> `https://<your-username>.github.io/<repo>/`.
+
+---
+
+## Quick start
+
+### 1. Enable the website (one time, 30 seconds)
+
+1. Push this repository to GitHub (make it **public** — that is what makes
+   GitHub Actions and Pages free).
+2. In the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Run the **Deploy website** workflow once (Actions tab → *Deploy website* →
+   *Run workflow*), or push any change under `docs/`.
+
+### 2. Design a model
+
+Open the site, pick a generator (Character is the flagship), tweak sliders,
+choose a preset and an animation clip. The centre viewport is a live preview.
+
+### 3. Build it (two free ways)
+
+**One-tap (recommended):** connect a GitHub token once (Build panel →
+“Connect GitHub”). Create a *fine-grained* personal token scoped to this repo
+with **Actions: Read/write** and **Contents: Read/write**. It is stored only
+in your browser and is used solely to call `api.github.com` to start the
+*Generate 3D Model* workflow.
+
+**Manual (no token):** click **Download recipe**, upload it as
+`requests/latest.json` in your repo (Actions → “Add file” → “Upload files”),
+and commit. The push triggers the same workflow; the finished model appears
+in the site’s gallery a few minutes later.
+
+The build downloads the official Blender 4.5 LTS portable build (cached
+between runs, SHA-256 verified), runs `blender/generate.py` headless,
+validates the GLB, uploads artifacts (GLB + `.blend` + metadata), commits the
+model into `docs/models/`, and redeploys the site. Nothing is rendered on a
+GPU — GitHub’s free runners are CPU-only, by design.
+
+---
+
+## What you can build
+
+| Generator | Highlights | Animation clips |
+|---|---|---|
+| **Character** | Parametric body (height, muscle, proportions), shaped head/jaw/nose, eyes/brows/mouth, 7 hairstyles, 7 outfits (casual, sport, formal with blazer, fantasy tunic+boots, armor+helmet, dress, sci-fi suit), PBR skin/fabric/metal textures | idle, walk, run, wave, jump, dance, sit, talk |
+| **Robot** | Mechanical humanoid, round/box/visor head, glowing visor & core, antenna, claw or blaster arms, biped or digitigrade legs | idle, walk, wave, jump, dance |
+| **Creature** | Quadruped with neck/head/tail/leg rig, pointy/floppy/round ears, horns or branching antlers, back spikes, belly patch | idle, walk, run, sit |
+| **Car** | Sedan / SUV / sports / pickup (open bed), glass cabin, lights, mirrors, spoiler, detailed wheels | idle, drive, turntable |
+| **Sword** | Diamond-section blade with curve, cross/round/gem guards, wrapped grip, gem pommel | idle, spin, float |
+| **Tree** | Recursive branches, leafy / pine / cherry / autumn styles | idle, sway, spin |
+| **Rock & Crystal** | Jagged rock, single crystal, or crystal cluster on a rock base | idle, spin, float |
+
+All characters/robots/creatures are skinned to a real armature with
+procedurally keyframed animation (no mocap files, nothing to license). Props
+animate on a single root node, so every GLB contains exactly the clip you
+picked.
+
+### Quality presets
+
+| Preset | Subdivision | Radial segs | Textures | Typical character size* |
+|---|---|---|---|---|
+| **Low** | 1 | 12 | 512 px | ~35k tris — mobile games, fast iteration |
+| **Medium** | 1 | 20 | 1024 px | ~45–90k tris — desktop games, AR, previz |
+| **High** | 2 | 32 | 2048 px | up to ~400k tris — close-ups; large files |
+| **Ultra** | 2 | 44 | 2048 px | up to ~700k tris — maximum detail; slow builds |
+
+\* Counts vary strongly by generator (a low-preset sword is ~1k tris).
+Start with **Medium**; pick **High/Ultra** when you need close-up detail.
+
+---
+
+## How it works
+
+```
+Browser (GitHub Pages, static)
+  │  recipe JSON  ── workflow_dispatch (token) ──┐
+  │                or push requests/*.json ──────┤
+  ▼                                               ▼
+GitHub Actions (ubuntu, free CPU runner)
+  ├─ download + checksum-verify Blender 4.5 (cached)
+  ├─ blender --background --python blender/generate.py -- --recipe …
+  │     ├─ generators build meshes, armature, weights, PBR textures
+  │     └─ procedural animation keyframes
+  ├─ tools/validate_glb.py  (structure, skin, animation checks)
+  ├─ upload artifacts (GLB, .blend, metadata, validation.json)
+  └─ tools/publish_model.py → docs/models/<id>/ + index.json → redeploy Pages
+  ▼
+Gallery on the site: view the GLB in 3D (three.js) and download it
+```
+
+The core design rule: **the recipe is the contract**. The website, the JSON
+schema (`schema/recipe.schema.json`), the Python validator
+(`blender/recipes.py`) and the Blender generators all describe the same
+parameters, ranges and defaults. A recipe built on your phone produces the
+identical model on a desktop or in CI.
+
+Deeper rationale, component evaluations (MPFB2, Mixamo, paid generators,
+render engines…), measured budgets and pitfalls are documented in
+**[docs/PIPELINE.md](docs/PIPELINE.md)**.
+
+---
+
+## Run it locally (optional)
+
+You only need local tools if you want to iterate on the generators themselves.
+
+**Website preview**
+
+```bash
+cd docs
+python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+**Generate a model**
+
+With a Blender binary (4.2+; 4.5 LTS in CI):
+
+```bash
+blender --background --factory-startup --python blender/generate.py -- \
+  --recipe examples/hero-character.json --output-dir out
+```
+
+Or with the `bpy` PyPI module (no Blender install; needs the usual X11/GL
+system libraries on Linux even headless):
+
+```bash
+pip install bpy
+python blender/generate.py --recipe examples/hero-character.json --output-dir out
+python3 tools/validate_glb.py out/hero-character.glb --strict
+```
+
+**Make a recipe from the CLI**
+
+```bash
+python3 tools/make_recipe.py --generator character --preset high \
+  --name "Forest Hero" --seed 7 --animation walk \
+  --set height=1.9 --set outfit=fantasy --out requests/latest.json
+```
+
+**Render a quick preview image** (local QA, Cycles CPU):
+
+```bash
+python tools/render_preview.py --blend out/hero-character.blend \
+  --output preview.png --frame 20 --angle three-quarter
+```
+
+**Tests** (no Blender needed):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## Repository layout
+
+```
+docs/                  GitHub Pages site (no build step)
+  index.html           single-page app shell
+  css/styles.css       responsive studio UI (mobile tabs / desktop grid)
+  js/params.js         parameter definitions (mirror of blender/recipes.py)
+  js/preview.js        three.js live preview + GLB viewer
+  js/app.js            UI, recipes, token dispatch, gallery
+  models/              published GLBs + index.json (written by CI)
+  PIPELINE.md          pipeline research & design decisions
+blender/               Blender-side generators (pure bpy Python)
+  recipes.py           presets, parameter specs, validation/clamping
+  common.py            mesh builders, PBR texture generation, skinning, export
+  humanoid.py          character generator + skeleton animation (shared with robot)
+  robot.py  creature.py  car.py  props.py (sword/tree/rock)
+  generate.py          headless entry point
+tools/                 validate_glb.py · publish_model.py · make_recipe.py · render_preview.py
+schema/                recipe.schema.json (generated from recipes.py)
+examples/              ready-made recipes
+requests/              drop a recipe here (latest.json) to trigger a build by push
+tests/                 unit tests (recipes, GLB validator, publisher)
+.github/workflows/     generate.yml · pages.yml · ci.yml
+```
+
+---
+
+## Components & licences
+
+| Component | Licence | Role |
+|---|---|---|
+| Blender 4.5 LTS (runner download) | GPLv3 | Headless modelling, rigging, animation, glTF export |
+| three.js (CDN) | MIT | Browser preview + gallery GLB viewer |
+| This repository’s code | MIT | Generators, workflows, website |
+| Generated GLB models | Yours to use freely (CC0-style) | Produced from procedural code + your parameters |
+| GitHub Actions / Pages | GitHub free tier (public repos) | CI builds + static hosting |
+
+Deliberately **not** used: paid model generators (per-model API fees),
+Mixamo (account-bound, no-redistribution terms), GPU render farms. The
+optional MPFB2/MakeHuman character backend (GPL code, CC0 core assets) is
+evaluated as a future, opt-in enhancer — see `docs/PIPELINE.md` — it is not a
+runtime dependency, so builds stay reproducible and asset-free.
+
+---
+
+## Security notes
+
+- The site is static: it has **no server**. Builds are started either by your
+  own fine-grained token (stored only in your browser’s `localStorage`,
+  scoped to this single repository) or by you pushing a recipe file.
+- Never commit a token. `.gitignore` blocks token-like files; CI publishes
+  models with the built-in `GITHUB_TOKEN` only.
+- Recipes are validated and clamped server-side (in Blender) against the
+  schema ranges, so a crafted recipe cannot make the generator allocate
+  unbounded geometry.
+
+## Honest limitations
+
+- The browser preview is an *approximation* (three.js primitives). The final
+  model is the Blender build — expect it to look noticeably better.
+- Characters are *stylised-realistic* (smooth subdivided forms, PBR
+  textures), not photoreal scanned humans. For photoreal parametric humans,
+  MPFB2 is the roadmap item documented in `docs/PIPELINE.md`.
+- CI proves the GLB is structurally valid; it does not render thumbnails
+  (free runners have no GPU). Use the gallery’s 3D view — or
+  `tools/render_preview.py` locally — for visual checks.
+- High/Ultra characters can reach several hundred thousand triangles and
+  tens of MB. That is fine for hero assets; keep Low/Medium for games/mobile.
+
+## Troubleshooting
+
+- **`generate.yml` not found (404) when dispatching** — the site must be
+  served from the same repo that contains `.github/workflows/generate.yml`,
+  and the workflow must exist on `main`. Check owner/repo in the token panel.
+- **401/403 on build** — recreate the fine-grained token with *Actions
+  (read/write)* + *Contents (read/write)* for this repo only.
+- **Site shows a 404 after first deploy** — Settings → Pages → Source must be
+  **GitHub Actions**, then run the *Deploy website* workflow once.
+- **Model missing from the gallery** — ensure “Publish” was on, wait for the
+  run’s *deploy-pages* job, then press *Refresh gallery*.
+- **Blender download fails** — the workflow verifies the official
+  `download.blender.org` checksum; a changed/missing patch version fails
+  loudly. Pick a released version in the workflow’s `blender_version` input
+  (default 4.5.0).
+
+## Roadmap
+
+- Optional MPFB2 backend for photoreal parametric humans (same recipe interface).
+- Draco-compressed GLB option for smaller files.
+- One-click multi-preset builds (Low+Medium+High in a single run).
+- Forward-moving walk/run variants with root motion; more creature types.
+- Optional in-CI preview renders via software rasterisation.
+
+## Contributing
+
+Issues and PRs welcome. Keep generator code dependency-free (Blender’s
+bundled Python + numpy only), keep `blender/recipes.py`, `docs/js/params.js`
+and `schema/recipe.schema.json` in sync, and run the unit tests before
+opening a PR.
+
+## Licence
+
+MIT for everything in this repository (see `LICENSE`). Blender itself is
+GPLv3; models you generate are yours.

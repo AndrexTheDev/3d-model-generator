@@ -1,0 +1,42 @@
+[
+  {
+    "id": "demo-hero-3ab4f9fb",
+    "name": "Demo Hero",
+    "generator": "character",
+    "preset": "medium",
+    "seed": 42,
+    "glb": "models/demo-hero-3ab4f9fb/model.glb",
+    "meta": "models/demo-hero-3ab4f9fb/model.meta.json",
+    "recipe": "models/demo-hero-3ab4f9fb/recipe.json",
+    "bytes": 4768976,
+    "sha256": "3ab4f9fb9fb1c5fbbc0dbc6af4e91d3f8048faf512824f595a18450cce42a7aa",
+    "triangles": 47892,
+    "target_triangles": 90000,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.R",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "shoulder.L",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L"
+    ],
+    "animations": [
+      "wave"
+    ],
+    "duration_seconds": 2.4,
+    "created_at": "2026-12-30T11:29:27Z"
+  }
+]
