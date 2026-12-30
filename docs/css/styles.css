@@ -256,6 +256,7 @@ input[type="color"] {
 .viewport-wrap.drag-active { outline: 3px dashed var(--accent-2); outline-offset: -8px; }
 .drag-active { outline-color: var(--accent-2); }
 .badge.local { background: rgba(89, 216, 255, 0.14); color: var(--accent-2); border-color: rgba(89, 216, 255, 0.45); }
+.card-thumb { width: 100%; height: 132px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; background: #11161d; display: block; }
 .build-subhead { margin: 22px 0 4px; font-size: 1rem; }
 .local-head { margin-top: 26px; }
 .btn-row { display: flex; gap: 8px; margin: 10px 0; }

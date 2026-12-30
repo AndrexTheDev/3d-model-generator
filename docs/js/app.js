@@ -77,6 +77,7 @@ const preview = (() => {
       async loadGLB() { throw new Error("WebGL unavailable"); },
       async loadOBJ() { throw new Error("WebGL unavailable"); },
       async exportGLBBlob() { throw new Error("WebGL unavailable"); },
+      captureThumbnail() { return null; },
     };
   }
 })();
@@ -688,13 +689,14 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-async function saveLocalModel(blob, name, kind) {
+async function saveLocalModel(blob, name, kind, thumb = null) {
   const item = {
     id: `local-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
     name: name || "Untitled",
     kind, // "glb" | "obj"
     blob,
     bytes: blob.size,
+    thumb: typeof thumb === "string" && thumb.length < 300000 ? thumb : null,
     created_at: new Date().toISOString(),
   };
   try { await idbRun("readwrite", (s) => s.put(item)); } catch { /* storage blocked/full: download still happened */ }
@@ -714,6 +716,7 @@ async function renderLocalGallery() {
     const card = document.createElement("article");
     card.className = "model-card";
     card.innerHTML = `
+      ${item.thumb ? `<img class="card-thumb" src="${item.thumb}" alt="" loading="lazy">` : ""}
       <div class="model-card-top">
         <span class="model-card-icon">${icon("cube", 22)}</span>
         <h3>${escapeHtml(item.name)}</h3>
@@ -785,9 +788,10 @@ $("#btnBuildOffline").addEventListener("click", async () => {
   btn.disabled = true;
   setStatus("Building .glb on this device…", "");
   try {
+    const thumb = preview.captureThumbnail();
     const blob = await preview.exportGLBBlob();
     const name = state.mode === "param" ? (state.name || "Untitled Model") : (state.glbEntry?.name || state.name || "Model");
-    await saveLocalModel(blob, name, "glb");
+    await saveLocalModel(blob, name, "glb", thumb);
     downloadBlob(blob, `${slugify(name)}.glb`);
     setStatus(`Built “${name}” offline as .glb (${formatBytes(blob.size)}) — downloaded and saved on this device. No GitHub Actions needed.`, "ok");
   } catch (err) {
@@ -795,6 +799,40 @@ $("#btnBuildOffline").addEventListener("click", async () => {
     setStatus("Offline build failed in this browser (WebGL required). You can still use the Blender build below.", "error");
   } finally {
     btn.disabled = false;
+  }
+});
+
+// Build Low + Medium + High offline in one go (downloads + local gallery).
+// Browsers may ask for multiple-download permission; the files are always
+// kept in the on-device gallery regardless.
+$("#btnBuildAllPresets").addEventListener("click", async () => {
+  if (state.mode !== "param") {
+    setStatus("You are viewing a finished model — go “Back to designer preview” to build presets.", "error");
+    return;
+  }
+  const btn = $("#btnBuildAllPresets");
+  btn.disabled = true;
+  const originalPreset = state.preset;
+  try {
+    for (const preset of ["low", "medium", "high"]) {
+      setStatus(`Building ${preset} preset on this device…`, "");
+      preview.setParametric(state.generator, state.params, preset, state.seed);
+      preview.setClip(state.params.animation || "idle");
+      await new Promise((r) => setTimeout(r, 150));
+      const thumb = preview.captureThumbnail();
+      const blob = await preview.exportGLBBlob();
+      const label = `${state.name || "Untitled Model"} (${preset})`;
+      await saveLocalModel(blob, label, "glb", thumb);
+      downloadBlob(blob, `${slugify(state.name)}-${preset}.glb`);
+    }
+    setStatus("Built Low, Medium and High presets offline — downloaded and saved on this device.", "ok");
+  } catch (err) {
+    console.error(err);
+    setStatus("Multi-preset offline build failed in this browser (WebGL required).", "error");
+  } finally {
+    btn.disabled = false;
+    preview.setParametric(state.generator, state.params, originalPreset, state.seed);
+    preview.setClip(state.params.animation || "idle");
   }
 });
 
@@ -830,7 +868,7 @@ async function importLocalFile(file) {
       const prettyName = file.name.replace(/\.[^.]+$/, "");
       state.glbEntry = { name: prettyName, generator: "", preset: isObj ? "OBJ import" : "GLB import", animations: names };
       refreshStats();
-      await saveLocalModel(file, prettyName, isObj ? "obj" : "glb");
+      await saveLocalModel(file, prettyName, isObj ? "obj" : "glb", preview.captureThumbnail());
       showPreviewTab();
       setStatus(`“${file.name}” loaded and saved under “On this device”.`, "ok");
     } finally {
@@ -909,6 +947,7 @@ async function loadGallery() {
     if (entry.animations?.length) metaBits.push(`Animation: ${entry.animations.join(", ")}`);
     if (entry.created_at) metaBits.push(entry.created_at.slice(0, 10));
     card.innerHTML = `
+      ${entry.thumbnail ? `<img class="card-thumb" src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy">` : ""}
       <div class="model-card-top">
         <span class="model-card-icon">${icon(gen?.icon || "cube", 22)}</span>
         <h3>${escapeHtml(entry.name || entry.id)}</h3>

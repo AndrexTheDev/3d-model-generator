@@ -31,6 +31,7 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
     glb_name = None
     meta = None
     recipe = None
+    thumb_name = None
     for entry in sorted(os.listdir(input_dir)):
         if entry.endswith(".glb"):
             glb_name = entry
@@ -38,6 +39,8 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
             meta = _read_json(os.path.join(input_dir, entry))
         elif entry.endswith(".recipe.json"):
             recipe = _read_json(os.path.join(input_dir, entry))
+        elif entry.lower() in ("thumbnail.jpg", "thumbnail.jpeg", "thumbnail.png"):
+            thumb_name = entry
     if not glb_name:
         raise SystemExit(f"no .glb file found in {input_dir}")
     glb_path = os.path.join(input_dir, glb_name)
@@ -57,6 +60,12 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
     if recipe:
         with open(os.path.join(dest_dir, "recipe.json"), "w", encoding="utf-8") as fh:
             json.dump(recipe, fh, indent=2)
+    if thumb_name:
+        thumb_ext = ".jpg" if thumb_name.lower().endswith((".jpg", ".jpeg")) else ".png"
+        shutil.copy2(os.path.join(input_dir, thumb_name),
+                     os.path.join(dest_dir, f"thumbnail{thumb_ext}"))
+    else:
+        thumb_ext = None
 
     output = (meta or {}).get("output", {})
     entry = {
@@ -68,6 +77,7 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
         "glb": f"models/{final_id}/model.glb",
         "meta": f"models/{final_id}/model.meta.json",
         "recipe": f"models/{final_id}/recipe.json",
+        "thumbnail": f"models/{final_id}/thumbnail{thumb_ext}" if thumb_ext else None,
         "bytes": os.path.getsize(glb_path),
         "sha256": digest,
         "triangles": output.get("triangles"),

@@ -163,6 +163,17 @@ jobs:
           GLB_FILE="$(ls out/*.glb | head -n 1)"
           python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
 
+      - name: Render gallery thumbnail
+        run: |
+          set -euo pipefail
+          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          BLEND_FILE="$(ls out/*.blend | head -n 1)"
+          "$BLENDER_BIN" --background --factory-startup \
+            --python tools/render_preview.py -- \
+            --blend "$BLEND_FILE" --output out/thumbnail.jpg \
+            --frame 1 --angle three-quarter --samples 16 --size 480
+          ls -lh out/thumbnail.jpg
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

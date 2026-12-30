@@ -93,6 +93,20 @@ def main(argv=None):
     scene.render.resolution_x = args.size
     scene.render.resolution_y = args.size
     scene.render.resolution_percentage = 100
+    # Honour the requested extension (CI gallery thumbnails use .jpg).
+    # Blender renamed ImageFormatSettings.format -> .file_format (4.x/5.x).
+    def _set_image_format(value):
+        settings = scene.render.image_settings
+        for attr in ("file_format", "format"):
+            if hasattr(settings, attr):
+                setattr(settings, attr, value)
+                return
+    lower = args.output.lower()
+    if lower.endswith((".jpg", ".jpeg")):
+        _set_image_format("JPEG")
+        scene.render.image_settings.quality = 82
+    else:
+        _set_image_format("PNG")
     scene.render.filepath = os.path.abspath(args.output)
     bpy.ops.render.render(write_still=True)
     print(f"PREVIEW_OK {scene.render.filepath}")

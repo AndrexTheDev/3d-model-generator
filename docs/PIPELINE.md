@@ -242,10 +242,9 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
    so default builds remain asset-free.
 2. **Draco compression** toggle for distribution-sized GLBs (viewer already
    handles it via three.js `DRACOLoader`).
-3. **Multi-preset build** — one workflow run emitting Low+Medium+High.
+3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
 4. **Root-motion walk/run** variants and a winged creature; more outfits.
-5. **In-CI thumbnails** via software rasterisation (e.g. headless
-   `trender`-style GLB rendering) once worth the complexity.
+5. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
 
 ## 10. Offline & local-first mode (added after review)
 
@@ -309,6 +308,24 @@ reason the Blender path remains as an option rather than being deleted.
   (`glTF`), strict-validator pass on the exported file, import via picker
   and drag-&-drop, IndexedDB persistence across reload, SW registration,
   generator smoke on mobile — 25/25 checks, zero console errors.
+
+### 10.5 Multi-preset builds + gallery thumbnails
+
+- **Multi-preset (offline):** one click loops Low/Medium/High through the
+  same builder/exporter, restoring the user's selected preset afterwards;
+  each result lands in the on-device gallery (and downloads, permission
+  permitting). Measured on the test machine: ~0.6/0.7/0.9 MB for a character.
+- **Local thumbnails:** at save time the preview renders one frame
+  synchronously and downscales the canvas to a 320 px JPEG (~15–30 KB),
+  stored next to the Blob in IndexedDB and shown on the card.
+- **CI thumbnails:** the generate workflow renders `thumbnail.jpg` from the
+  just-built `.blend` with `tools/render_preview.py` (Cycles CPU, 16 samples,
+  480 px — seconds on the runner, no GPU needed; earlier assumption that CI
+  must not render at all was too conservative for a single still).
+  `publish_model.py` copies it into `docs/models/<id>/` and indexes it as
+  `thumbnail`; older entries without one render text-only cards. JPEG output
+  is selected by file extension in `render_preview.py`
+  (`ImageFormatSettings.file_format` on Blender 4.x/5.x, `format` legacy).
 
 ## 11. References
 

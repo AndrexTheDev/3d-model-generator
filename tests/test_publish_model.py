@@ -44,6 +44,22 @@ class TestPublishModel(unittest.TestCase):
             self.assertEqual(index[0]["triangles"], 1234)
             self.assertEqual(index[0]["created_at"], "2026-01-01T00:00:00Z")
 
+    def test_thumbnail_copied_and_indexed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            input_dir, repo = self._setup_dirs(tmp)
+            with open(os.path.join(input_dir, "thumbnail.jpg"), "wb") as fh:
+                fh.write(b"\xff\xd8\xff" + b"\x00" * 50)
+            entry = publish_model.publish(input_dir, repo)
+            self.assertEqual(entry["thumbnail"], f"models/{entry['id']}/thumbnail.jpg")
+            dest = os.path.join(repo, "docs", "models", entry["id"], "thumbnail.jpg")
+            self.assertTrue(os.path.exists(dest))
+
+    def test_without_thumbnail_entry_is_null(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            input_dir, repo = self._setup_dirs(tmp)
+            entry = publish_model.publish(input_dir, repo)
+            self.assertIsNone(entry["thumbnail"])
+
     def test_republish_same_model_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             input_dir, repo = self._setup_dirs(tmp)

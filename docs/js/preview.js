@@ -227,6 +227,27 @@ export class ModelPreview {
     if (isFinite(size) && size > 0) this.fitCamera(center, size);
   }
 
+  // Snapshot the current viewport as a small JPEG thumbnail (local gallery).
+  // Renders synchronously first so the drawing buffer is valid.
+  captureThumbnail(maxWidth = 320) {
+    try {
+      this.renderer.render(this.scene, this.camera);
+      const src = this.renderer.domElement;
+      if (!src.width || !src.height) return null;
+      const scale = Math.min(1, maxWidth / src.width);
+      const t = document.createElement("canvas");
+      t.width = Math.max(1, Math.round(src.width * scale));
+      t.height = Math.max(1, Math.round(src.height * scale));
+      const ctx = t.getContext("2d");
+      ctx.fillStyle = "#11161d";
+      ctx.fillRect(0, 0, t.width, t.height);
+      ctx.drawImage(src, 0, 0, t.width, t.height);
+      return t.toDataURL("image/jpeg", 0.72);
+    } catch {
+      return null;
+    }
+  }
+
   // Load a user's own OBJ model from their device (offline resource).
   async loadOBJ(url) {
     this.disposeModel();
