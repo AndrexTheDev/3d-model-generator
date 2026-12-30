@@ -13,6 +13,7 @@ from common import (
     bone_provider,
     build_armature,
     cone_at,
+    create_mesh,
     ellipsoid,
     key_pose,
     keyframe_armature_travel,
@@ -105,6 +106,18 @@ def build(recipe, cfg):
         bones.append(B(name, prev, tail_pts[i], tail_pts[i + 1], pref=(1, 0, 0)))
         prev = name
     J["tail_pts"] = tail_pts
+
+    # Wings (optional): one bone per side from the shoulder blades outward.
+    wings = p.get("wings", "none")
+    wing_span = {"none": 0.0, "small": size * 0.55, "large": size * 0.95}.get(wings, 0.0)
+    wing_J = {}
+    if wings != "none":
+        for side_name, s in (("R", 1), ("L", -1)):
+            base = _v(s * body_r * 0.32, chest_p.y + size * 0.04, body_z + body_r * 0.66)
+            tip = base + _v(s * wing_span, size * 0.16, wing_span * 0.34)
+            bones.append(B(f"wing.{side_name}", "chest", base, tip, pref=(0, 0, 1)))
+            wing_J[side_name] = (base, tip)
+    J["wings"] = wing_J
 
     arm = build_armature("CreatureRig", bones)
     by_name = {b["name"]: b for b in bones}
@@ -246,6 +259,34 @@ def build(recipe, cfg):
                             size * 0.045, spike_mat, seg=max(radial // 2, 8))
             sk(spike, ["hips", "spine", "chest"])
 
+    # Wings: membrane loft between the arm bone, a rear strut point and a
+    # trailing-edge midpoint (thin double-sided sheet, skinned to the wing bone).
+    if wings != "none":
+        wing_mat = make_material(f"{name}_wing", p["fur_color"], roughness=0.65)
+        # Thin membrane: render both faces (also exported as glTF doubleSided).
+        wing_mat.use_backface_culling = False
+        for side_name, s in (("R", 1), ("L", -1)):
+            base, tip = wing_J[side_name]
+            back = base + _v(s * wing_span * 0.55, 0, -body_len * 0.24)
+            trail = tip + _v(0, -size * 0.06, -body_len * 0.30)
+            n_seg = 7
+            verts, faces = [], []
+            for i in range(n_seg + 1):
+                tt = i / n_seg
+                lead = base.lerp(tip, tt)
+                edge = Vector((float(lead.x), float(lead.y), float(lead.z))).lerp(
+                    Vector((float(back.x), float(back.y), float(back.z))), (1 - tt) * 0.85
+                )
+                edge = edge.lerp(Vector((float(trail.x), float(trail.y), float(trail.z))), tt * 0.55)
+                verts.append((edge.x, edge.y, edge.z))
+                verts.append((lead.x, lead.y, lead.z))
+            for i in range(n_seg):
+                a, b = 2 * i, 2 * i + 1
+                faces.append((a, a + 2, b + 2, b))
+            wing = create_mesh(f"{name}_wing_{side_name}", verts, faces, mat=wing_mat)
+            sk(wing, [f"wing.{side_name}"])
+            strip_subdiv(wing)
+
     # Legs + paws + toes
     for leg_name in ("front.R", "front.L", "back.R", "back.L"):
         side = leg_name.split(".")[1]
@@ -360,6 +401,21 @@ def build(recipe, cfg):
             rot["tail.2"] = (0.35 * s, 0, 0.16 * math.sin(p6 - 0.7))
             rot["tail.3"] = (0.4 * s, 0, 0.2 * math.sin(p6 - 1.4))
             root_loc = (0.0, 0.0, -body_r * 0.42 * s)
+        if wings != "none":
+            # Wing bones point outward along +/−X with pref_z=world +Z, so local
+            # X ~ world +Z: rotate around local X (flap up/down), mirrored per side.
+            if clip == "idle":
+                flap_amp, flap_freq = 0.16, 1.0
+            elif clip == "walk":
+                flap_amp, flap_freq = 0.10, 2.0
+            elif clip == "run":
+                flap_amp, flap_freq = 0.30, 2.0
+            else:  # sit: wings folded gently against the back
+                flap_amp, flap_freq = 0.05, 1.0
+            flap = flap_amp * math.sin(2 * math.pi * flap_freq * t * cycles + 0.6)
+            fold = -0.55 if clip == "sit" else 0.0
+            for side_name, s in (("R", 1), ("L", -1)):
+                rot[f"wing.{side_name}"] = (s * flap + fold, 0.0, 0.0)
         for bone_name, eul in rot.items():
             key_pose(arm, bone_name, frame, rot=eul)
         key_pose(arm, "hips", frame, loc=root_loc)

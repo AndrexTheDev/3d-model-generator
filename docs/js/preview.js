@@ -370,6 +370,7 @@ function buildHumanoid(p, cfg, robot) {
   const topM = robot ? skinM : std(p.top_color, { rough: 0.75 });
   const bottomM = robot ? skinM : std(p.bottom_color, { rough: 0.8 });
   const shoeM = robot ? darkM : std(p.shoe_color, { rough: 0.5 });
+  const leatherM = std("#6b4423", { rough: 0.6 });
   const hairM = std(p.hair_color, { rough: 0.55 });
   const metalM = std(p.top_color, { rough: 0.32, metal: 0.92 });
 
@@ -409,10 +410,27 @@ function buildHumanoid(p, cfg, robot) {
     const pelvis = mesh(sphere(hipX + thighR * 0.8, seg), outfit === "dress" ? skinM : bottomM, 0, -H * 0.005, 0);
     pelvis.scale.set(1, 0.72, 0.72);
     hips.add(pelvis);
-    if (outfit === "fantasy") {
-      const belt = mesh(new THREE.TorusGeometry(H * 0.088, H * 0.014, 8, seg * 2), std("#6b4423", { rough: 0.6 }), 0, H * 0.09, 0);
+    if (outfit === "fantasy" || outfit === "rogue") {
+      const belt = mesh(new THREE.TorusGeometry(H * 0.088, H * 0.014, 8, seg * 2), leatherM, 0, H * 0.09, 0);
       belt.rotation.x = Math.PI / 2; belt.scale.set(1.15, 0.78, 1);
       hips.add(belt);
+      hips.add(mesh(new THREE.BoxGeometry(H * 0.036, H * 0.026, H * 0.012),
+        std("#c9a227", { rough: 0.3, metal: 0.9 }), 0, H * 0.09, H * 0.070));
+    }
+    if (outfit === "rogue") {
+      // Cape: open-front shell behind the torso, flaring to the hem.
+      const capeH = H * 0.55;
+      const capeM = std(p.bottom_color, { rough: 0.85 });
+      capeM.side = THREE.DoubleSide;
+      const cape = mesh(new THREE.CylinderGeometry(H * 0.118, H * 0.165, capeH, seg, 1, true, Math.PI - 2.19, 4.38),
+        capeM, 0, (shoulderY - hipY) - capeH / 2 + H * 0.03, -H * 0.018);
+      cape.scale.z = 0.78;
+      hips.add(cape);
+      // Shoulder mantle + gold clasp
+      const mantle = mesh(sphere(H * 0.105, seg), bottomM, 0, shoulderY - hipY + H * 0.012, -H * 0.006);
+      mantle.scale.set(1.3, 0.45, 0.95);
+      hips.add(mantle);
+      hips.add(mesh(sphere(H * 0.019, 12), std("#c9a227", { rough: 0.3, metal: 0.9 }), 0, shoulderY - hipY - H * 0.045, H * 0.088));
     }
     if (outfit === "dress") {
       const skirtH = H * 0.30;
@@ -518,6 +536,10 @@ function buildHumanoid(p, cfg, robot) {
       const helm = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.2), metalM, 0, hc + headRz * 0.08, hry * 0.05);
       helm.scale.set(hrx * 1.14, headRz * 1.14, hry * 1.14);
       head.add(helm);
+    } else if (outfit === "rogue") {
+      const hood = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.05), bottomM, 0, hc + headRz * 0.10, -hry * 0.10);
+      hood.scale.set(hrx * 1.27, headRz * 1.25, hry * 1.25);
+      head.add(hood);
     }
   }
 
@@ -530,7 +552,7 @@ function buildHumanoid(p, cfg, robot) {
     ua.add(uaMesh);
     if (robot) ua.add(mesh(sphere(upperR * 1.3, 14), accentM, 0, 0, 0));
     else {
-      const sleeveLen = ["formal", "fantasy", "scifi", "armor"].includes(outfit) ? upperLen : upperLen * 0.55;
+      const sleeveLen = ["formal", "fantasy", "scifi", "armor", "rogue"].includes(outfit) ? upperLen : upperLen * 0.55;
       const sleeve = mesh(capsule(upperR * 1.3, sleeveLen, seg), outfit === "armor" ? metalM : topM, 0, -sleeveLen / 2, 0);
       ua.add(sleeve);
       if (outfit === "armor") {
@@ -543,7 +565,7 @@ function buildHumanoid(p, cfg, robot) {
     el.add(mesh(sphere(upperR * 0.78, 12), robot ? darkM : skinM, 0, 0, 0));
     const faMesh = mesh(capsule(foreR, foreLen, seg), skinM, 0, -foreLen / 2, 0);
     el.add(faMesh);
-    if (!robot && ["formal", "fantasy", "scifi", "armor"].includes(outfit)) {
+    if (!robot && ["formal", "fantasy", "scifi", "armor", "rogue"].includes(outfit)) {
       el.add(mesh(capsule(foreR * 1.15, foreLen, seg), outfit === "armor" ? metalM : topM, 0, -foreLen / 2, 0));
     }
     const wr = new THREE.Group(); wr.position.y = -foreLen; el.add(wr);
@@ -568,7 +590,7 @@ function buildHumanoid(p, cfg, robot) {
 
     const th = new THREE.Group(); th.position.set(s * hipX, 0, 0); hips.add(th);
     const legMatTop = robot ? skinM : outfit === "dress" ? skinM : outfit === "armor" ? metalM : bottomM;
-    const legMatLow = robot ? skinM : outfit === "dress" || outfit === "sport" ? skinM : outfit === "armor" ? metalM : outfit === "fantasy" ? shoeM : bottomM;
+    const legMatLow = robot ? skinM : outfit === "dress" || outfit === "sport" ? skinM : outfit === "armor" ? metalM : outfit === "fantasy" ? shoeM : outfit === "rogue" ? leatherM : bottomM;
     if (outfit === "sport") th.add(mesh(capsule(thighR * 1.2, thighLen, seg), bottomM, 0, -thighLen / 2, 0));
     else th.add(mesh(capsule(thighR * 1.18, thighLen, seg), legMatTop, 0, -thighLen / 2, 0));
     const kn = new THREE.Group(); kn.position.y = -thighLen; th.add(kn);
@@ -771,6 +793,39 @@ function buildCreature(p, cfg, seed) {
     }
   }
 
+  // Wings: bat-like membranes mirroring the Blender build (double-sided).
+  const wingGroups = [];
+  if (p.wings && p.wings !== "none") {
+    const wingSpan = p.wings === "large" ? S * 0.95 : S * 0.55;
+    const wingMat = std(p.fur_color, { rough: 0.65 });
+    wingMat.side = THREE.DoubleSide;
+    for (const s of [1, -1]) {
+      const base = V(s * bodyR * 0.32, bodyY + bodyR * 0.66, bodyLen * 0.26);
+      const tip = base.clone().add(V(s * wingSpan, wingSpan * 0.34, -S * 0.16));
+      const back = base.clone().add(V(s * wingSpan * 0.55, -bodyLen * 0.24, 0));
+      const trail = tip.clone().add(V(0, -bodyLen * 0.30, S * 0.06));
+      const pos = [];
+      const nSeg = 7;
+      for (let i = 0; i <= nSeg; i++) {
+        const tt = i / nSeg;
+        const lead = base.clone().lerp(tip, tt);
+        const edge = lead.clone().lerp(back, (1 - tt) * 0.85).lerp(trail, tt * 0.55);
+        pos.push(edge.x - base.x, edge.y - base.y, edge.z - base.z, lead.x - base.x, lead.y - base.y, lead.z - base.z);
+      }
+      const idx = [];
+      for (let i = 0; i < nSeg; i++) { const a = 2 * i; idx.push(a, a + 2, a + 3, a, a + 3, a + 1); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const g = new THREE.Group();
+      g.position.copy(base);
+      g.add(mesh(geo, wingMat, 0, 0, 0));
+      root.add(g);
+      wingGroups.push({ g, s });
+    }
+  }
+
   const legs = {};
   for (const [name, sx, front] of [["front.R", 1, 1], ["front.L", -1, 1], ["back.R", 1, -1], ["back.L", -1, -1]]) {
     const upper = new THREE.Group();
@@ -813,6 +868,13 @@ function buildCreature(p, cfg, seed) {
     neckG.rotation.set(0, 0, 0); headG.rotation.set(0, 0, 0);
     for (const k of Object.keys(legs)) { legs[k].upper.rotation.set(0, 0, 0); legs[k].lower.rotation.set(0.08, 0, 0); }
     tailSegs.forEach((g, i) => g.rotation.set(0.1 * Math.sin(p6 - i * 0.7), 0.16 * Math.sin(p6 - i * 0.7), 0));
+    for (const w of wingGroups) w.g.rotation.set(0, 0, 0);
+    if (wingGroups.length) {
+      const [flapAmp, flapFreq] = clip === "idle" ? [0.16, 1.0] : clip === "walk" ? [0.10, 2.0] : clip === "run" ? [0.30, 2.0] : [0.05, 1.0];
+      const flap = flapAmp * Math.sin(2 * Math.PI * flapFreq * t01 * cycles + 0.6);
+      const fold = clip === "sit" ? -0.55 : 0;
+      for (const w of wingGroups) w.g.rotation.z = w.s * flap + fold * w.s;
+    }
     body.scale.set(1, 1 + 0.02 * Math.sin(p6), 1);
     if (clip === "idle") {
       neckG.rotation.x = 0.05 * Math.sin(p6 + 0.7);

@@ -112,7 +112,7 @@ PARAM_SPECS = {
         "hair_color": _color("#2b211c"),
         "hair_length": _f(0.0, 1.0, 0.5),
         "outfit": _enum(
-            ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi"), "casual"
+            ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue"), "casual"
         ),
         "top_color": _color("#3f7fbf"),
         "bottom_color": _color("#2e3440"),
@@ -145,6 +145,7 @@ PARAM_SPECS = {
         "spikes": _f(0.0, 1.0, 0.0),
         "fur_color": _color("#8a6b4a"),
         "belly_color": _color("#d9c7a7"),
+        "wings": _enum(("none", "small", "large"), "none"),
         "root_motion": _b(False),
         "animation": _enum(ANIMATION_CLIPS["creature"], "idle"),
     },

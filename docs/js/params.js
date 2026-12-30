@@ -100,7 +100,7 @@ export const PARAM_DEFS = {
     E("hair_style", "Hair style", "Hair", ["short", "long", "ponytail", "bun", "mohawk", "curly", "bald"].map((v) => opt(v)), "short"),
     C("hair_color", "Hair colour", "Hair", "#2b211c"),
     F("hair_length", "Hair length", "Hair", 0, 1, 0.01, 0.5),
-    E("outfit", "Outfit", "Outfit", ["casual", "sport", "formal", "fantasy", "armor", "dress", "scifi"].map((v) => opt(v, { casual: "Casual (tee + pants)", sport: "Sport", formal: "Formal (shirt + blazer)", fantasy: "Fantasy (tunic + boots)", armor: "Armor + helmet", dress: "Dress", scifi: "Sci-fi suit" }[v])), "casual"),
+    E("outfit", "Outfit", "Outfit", ["casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue"].map((v) => opt(v, { casual: "Casual (tee + pants)", sport: "Sport", formal: "Formal (shirt + blazer)", fantasy: "Fantasy (tunic + boots)", armor: "Armor + helmet", dress: "Dress", scifi: "Sci-fi suit", rogue: "Rogue (hood + cloak)" }[v])), "casual"),
     C("top_color", "Top colour", "Outfit", "#3f7fbf"),
     C("bottom_color", "Bottom colour", "Outfit", "#2e3440"),
     C("shoe_color", "Shoes / accent", "Outfit", "#e8e8e8"),
@@ -130,6 +130,7 @@ export const PARAM_DEFS = {
     E("ears", "Ears", "Features", ["pointy", "floppy", "round", "none"].map((v) => opt(v)), "pointy"),
     C("fur_color", "Fur colour", "Colours", "#8a6b4a"),
     C("belly_color", "Belly colour", "Colours", "#d9c7a7"),
+    E("wings", "Wings", "Features", ["none", "small", "large"].map((v) => opt(v)), "none"),
     B("root_motion", "Root motion (walk/run)", "Motion", false),
   ],
   car: [

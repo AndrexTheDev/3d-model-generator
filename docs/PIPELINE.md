@@ -242,7 +242,8 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
    so default builds remain asset-free.
 2. **Draco compression** — done (§10.7).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
-4. **Root-motion walk/run** variants — done (§10.6); winged creature and more outfits remain open.
+4. **Root-motion walk/run** variants — done (§10.6).
+6. **Winged creature + Rogue outfit** — done (§10.8).
 5. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
 
 ## 10. Offline & local-first mode (added after review)
@@ -355,6 +356,22 @@ precached by the service worker) via `DRACOLoader.setDecoderPath`, verified
 by loading a real Blender Draco GLB in headless Chromium, animation included.
 Publish index records `draco: true/false` (badge in the gallery). Offline
 browser exports are not Draco-compressed (GLTFExporter has no Draco support).
+
+### 10.8 Creature wings + Rogue outfit
+
+New creature param `wings` (`none`/`small`/`large`): one bone per side from
+the shoulder blades (`wing.R`/`wing.L`, parented to `chest`) with a thin
+double-sided membrane lofted between the arm bone, a rear strut point and a
+trailing-edge midpoint, skinned to the wing bone and exported as
+`doubleSided`. Wing bones flap in local X (mirrored per side): gentle idle
+sway, small walk flap, stronger run flap, folded in sit. The browser preview
+builds the same membrane and flapping. New character outfit `rogue`: leather
+tunic + belt with gold buckle, open-front cape with flared hem, shoulder
+mantle with gold clasp, deep hood, long sleeves, trousers and leather boots
+— implemented in both the Blender builder and the three.js preview. Also
+fixed two pre-existing issues found while testing: roomier long sleeves for
+formal/fantasy/rogue (skin no longer pokes through) and a larger fantasy
+tunic (removes a small skin artefact at the front hem).
 
 ## 11. References
 

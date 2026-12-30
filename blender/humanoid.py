@@ -541,16 +541,16 @@ def build_character_meshes(p, cfg, seed):
         skinned(nasal, ["head"], big=True)
         strip_subdiv(nasal)
     elif outfit == "fantasy":
-        torso_loft("Tunic", hip_z - 0.10 * H, J["shoulder_z"] + 0.030 * H, 1.10, top_mat, torso_providers)
+        torso_loft("Tunic", hip_z - 0.10 * H, J["shoulder_z"] + 0.030 * H, 1.24, top_mat, torso_providers)
         belt_z = hip_z + 0.09 * H
         _t_belt = clamp01((belt_z - (hip_z - 0.05 * H)) / max(J["shoulder_z"] + 0.035 * H - (hip_z - 0.05 * H), 1e-6))
         _brx, _bry, _bcy = torso_radii(_t_belt)
         belt_rings = []
         for dz in (-0.016 * H, 0.016 * H):
-            belt_rings.append(ellipse_ring(_v(0, _bcy, belt_z + dz), _brx * 1.16, _bry * 1.16, radial))
+            belt_rings.append(ellipse_ring(_v(0, _bcy, belt_z + dz), _brx * 1.34, _bry * 1.34, radial))
         belt = loft("Belt", belt_rings, belt_mat, cap_start=False, cap_end=False)
         skinned(belt, ["hips", "spine"], big=True)
-        buckle = box("BeltBuckle", _v(0, _bcy - _bry * 1.16 - 0.004 * H, belt_z),
+        buckle = box("BeltBuckle", _v(0, _bcy - _bry * 1.34 - 0.004 * H, belt_z),
                      (H * 0.040, H * 0.012, H * 0.030), gold_mat, bevel=0.003 * H)
         skinned(buckle, ["hips", "spine"], big=True)
         strip_subdiv(buckle)
@@ -566,6 +566,70 @@ def build_character_meshes(p, cfg, seed):
                    bottom_mat, bevel=H * 0.012, bevel_segments=bevel_seg)
         skinned(pack, ["chest", "spine"], big=True)
         strip_subdiv(pack)
+    elif outfit == "rogue":
+        # Leather tunic with belt, flowing cape and a deep hood.
+        torso_loft("RogueTunic", hip_z - 0.20 * H, J["shoulder_z"] + 0.030 * H, 1.30, top_mat, torso_providers)
+        belt_z = hip_z + 0.09 * H
+        _t_belt = clamp01((belt_z - (hip_z - 0.05 * H)) / max(J["shoulder_z"] + 0.035 * H - (hip_z - 0.05 * H), 1e-6))
+        _brx, _bry, _bcy = torso_radii(_t_belt)
+        belt_rings = []
+        for dz in (-0.016 * H, 0.016 * H):
+            belt_rings.append(ellipse_ring(_v(0, _bcy, belt_z + dz), _brx * 1.38, _bry * 1.38, radial))
+        belt = loft("RogueBelt", belt_rings, belt_mat, cap_start=False, cap_end=False)
+        skinned(belt, ["hips", "spine"], big=True)
+        buckle = box("RogueBuckle", _v(0, _bcy - _bry * 1.38 - 0.004 * H, belt_z),
+                     (H * 0.036, H * 0.012, H * 0.026), gold_mat, bevel=0.003 * H)
+        skinned(buckle, ["hips", "spine"], big=True)
+        strip_subdiv(buckle)
+        # Cape: open-front shell behind the torso, flaring toward the hem.
+        cape_top = J["shoulder_z"] + 0.028 * H
+        cape_bot = hip_z - 0.26 * H
+        seg_arc = max(radial - 4, 10)
+        rings = []
+        for i in range(8):
+            tt = i / 7
+            z = cape_top + (cape_bot - cape_top) * tt
+            t_glob = clamp01((z - (hip_z - 0.05 * H)) / max(J["shoulder_z"] + 0.035 * H - (hip_z - 0.05 * H), 1e-6))
+            rx, ry, cy = torso_radii(t_glob)
+            flare = 1.18 + 0.30 * (tt ** 1.5)
+            ring = []
+            gap = 1.05
+            for k in range(seg_arc + 1):
+                a = -math.pi / 2 + gap + (2 * math.pi - 2 * gap) * (k / seg_arc)
+                ring.append(_v(math.cos(a) * rx * flare, cy + 0.012 * H + tt * 0.035 * H + math.sin(a) * ry * flare, z))
+            rings.append(ring)
+        verts, faces, uvs = [], [], []
+        cols = seg_arc + 1
+        for j, ring in enumerate(rings):
+            for i2, pt in enumerate(ring):
+                verts.append(pt)
+                uvs.append((i2 / seg_arc, j / max(len(rings) - 1, 1)))
+        for j in range(len(rings) - 1):
+            for i2 in range(seg_arc):
+                a0 = j * cols + i2
+                faces.append((a0, a0 + cols, a0 + cols + 1, a0 + 1))
+        cape = create_mesh("Cape", verts, faces, uvs, bottom_mat, smooth=True)
+        bottom_mat.use_backface_culling = False
+        skinned(cape, torso_providers, big=True)
+        # Shoulder mantle + gold clasp
+        mantle = ellipsoid("Mantle", _v(0, H * 0.008, J["shoulder_z"] - 0.012 * H),
+                           (H * 0.135, H * 0.095, H * 0.052), bottom_mat,
+                           seg=max(radial, 16), rings=max(int(radial * 0.7), 10))
+        skinned(mantle, ["chest", "neck"], big=True)
+        _t_cl = clamp01((J["shoulder_z"] - 0.045 * H - (hip_z - 0.05 * H)) / max(J["shoulder_z"] + 0.035 * H - (hip_z - 0.05 * H), 1e-6))
+        _crx, _cry, _ccy = torso_radii(_t_cl)
+        clasp = ellipsoid("CapeClasp", _v(0, _ccy - _cry * 1.20, J["shoulder_z"] - 0.045 * H),
+                          (H * 0.020, H * 0.012, H * 0.020), gold_mat,
+                          seg=max(radial // 2 + 4, 12), rings=8)
+        skinned(clasp, ["chest", "spine"], big=True)
+        # Hood: deep rounded cowl, face opening kept clear.
+        hood = partial_sphere_cap(
+            "Hood", _v(0, hr_y * 0.16, head_cz + hr_z * 0.05),
+            (hr_x * 1.26, hr_y * 1.26, hr_z * 1.24), bottom_mat,
+            seg=max(radial, 18), rings=max(radial // 2, 8),
+            theta_end=2.05, theta_end_front=0.95, noise_amp=0.006, seed=seed + 11,
+        )
+        skinned(hood, ["head", "neck"], big=True)
     else:  # casual / sport / formal
         torso_loft("Shirt", waist_z, J["shoulder_z"] + 0.032 * H, 1.09, top_mat, torso_providers)
         if outfit == "formal":
@@ -601,8 +665,9 @@ def build_character_meshes(p, cfg, seed):
     # Hip band: covers trouser tops and the pelvis/shirt junction.
     if outfit != "dress":
         hip_mat = metal_mat if outfit == "armor" else (top_mat if outfit == "scifi" else bottom_mat)
+        _hb_y, _hb_z = (hip_outer_x * 0.90, H * 0.088) if outfit == "rogue" else (hip_outer_x * 0.80, H * 0.078)
         hip_band = ellipsoid("HipBand", _v(0, 0, hip_z + 0.012 * H),
-                             (hip_outer_x * 1.10, hip_outer_x * 0.80, H * 0.078), hip_mat,
+                             (hip_outer_x * 1.10, _hb_y, _hb_z), hip_mat,
                              seg=max(radial, 16), rings=max(int(radial * 0.7), 10))
         skinned(hip_band, ["hips", "thigh.R", "thigh.L"], big=True)
 
@@ -639,9 +704,13 @@ def build_character_meshes(p, cfg, seed):
             sleeve_tube = tube_along_points(f"ArmSuit.{side}", [shoulder_ext, elbow, wrist],
                                             [upper_r * 1.36, fore_r * 1.12, fore_r * 0.78], suit_mat, seg=radial)
             skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
+        elif outfit == "rogue":
+            sleeve_tube = tube_along_points(f"SleeveRogue.{side}", [shoulder_ext, elbow, wrist],
+                                            [upper_r * 1.55, fore_r * 1.34, fore_r * 0.92], top_mat, seg=radial)
+            skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
         else:  # formal / fantasy long sleeves
             sleeve_tube = tube_along_points(f"SleeveLong.{side}", [shoulder_ext, elbow, wrist],
-                                            [upper_r * 1.38, fore_r * 1.14, fore_r * 0.76], top_mat, seg=radial)
+                                            [upper_r * 1.52, fore_r * 1.30, fore_r * 0.88], top_mat, seg=radial)
             skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
         if outfit == "armor":
             pauldron = ellipsoid(f"Pauldron.{side}", shoulder + _v(s * H * 0.012, 0, H * 0.018),
@@ -666,6 +735,9 @@ def build_character_meshes(p, cfg, seed):
         elif outfit == "fantasy":
             shell_limb(f"Trouser.{side}", side, hip_top, knee_ext_thigh, thigh_r * 1.30, thigh_r * 0.88, bottom_mat, leg_prov)
             shell_limb(f"BootTop.{side}", side, knee_ext_shin, ankle, thigh_r * 0.68, H * 0.036, shoe_mat, shin_prov)
+        elif outfit == "rogue":
+            shell_limb(f"RogueTrouser.{side}", side, hip_top, knee_ext_thigh, thigh_r * 1.30, thigh_r * 0.88, bottom_mat, leg_prov)
+            shell_limb(f"RogueBoot.{side}", side, knee_ext_shin, ankle, thigh_r * 0.70, H * 0.038, belt_mat, shin_prov)
         else:
             leg_tube = tube_along_points(f"Trouser.{side}", [hip_top, knee, ankle],
                                          [thigh_r * 1.30, thigh_r * 0.84, H * 0.039], bottom_mat, seg=radial)

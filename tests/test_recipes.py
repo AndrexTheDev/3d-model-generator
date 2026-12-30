@@ -47,6 +47,22 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "car", "params": {"root_motion": True}})
         self.assertNotIn("root_motion", r["params"])
 
+    def test_rogue_outfit_enum(self):
+        r = recipes.normalize_recipe({"generator": "character", "params": {"outfit": "rogue"}})
+        self.assertEqual(r["params"]["outfit"], "rogue")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"outfit": "pirate"}})
+        self.assertEqual(r["params"]["outfit"], "casual")
+
+    def test_creature_wings_enum(self):
+        r = recipes.normalize_recipe({"generator": "creature"})
+        self.assertEqual(r["params"]["wings"], "none")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"wings": "large"}})
+        self.assertEqual(r["params"]["wings"], "large")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"wings": "huge"}})
+        self.assertEqual(r["params"]["wings"], "none")
+        # wings is creature-only
+        self.assertNotIn("wings", recipes.PARAM_SPECS["character"])
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

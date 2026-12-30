@@ -200,7 +200,8 @@
             "fantasy",
             "armor",
             "dress",
-            "scifi"
+            "scifi",
+            "rogue"
           ],
           "default": "casual"
         },
@@ -413,6 +414,15 @@
           "type": "boolean",
           "default": false,
           "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
+        },
+        "wings": {
+          "type": "string",
+          "enum": [
+            "none",
+            "small",
+            "large"
+          ],
+          "default": "none"
         }
       },
       "required": []
