@@ -12,11 +12,13 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/styles.css">
+  <!-- three.js is vendored locally (docs/vendor/) so the app works fully
+       offline and never depends on a CDN. See sw.js for the offline cache. -->
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "./vendor/three/three.module.min.js",
+      "three/addons/": "./vendor/three/addons/"
     }
   }
   </script>
@@ -67,6 +69,7 @@
           </div>
         </div>
       </div>
+      <button id="btnResetDesign" type="button" class="btn ghost small reset-btn">Reset design to defaults</button>
 
       <fieldset class="field-group">
         <legend>Quality preset</legend>
@@ -93,15 +96,30 @@
         <div id="clipBar" class="clip-bar" role="radiogroup" aria-label="Animation clip"></div>
       </div>
       <div class="model-stats" id="modelStats"></div>
-      <p class="preview-note">Instant browser preview. Your final model is built frame-by-frame by Blender (details, skinning, PBR textures, real animation) when you press <strong>Build</strong>.</p>
+      <p class="preview-note">Instant browser preview. Press <strong>Build offline</strong> and this exact model (with animation) is exported as a .glb right on your device — or drop your own .glb/.obj file onto the preview to view it.</p>
     </section>
 
     <!-- ============================= BUILD ============================= -->
     <section id="panel-build" class="panel" data-panel="build" aria-label="Build your model">
       <h2 class="panel-title"><span class="step-dot">2</span> Build &amp; download</h2>
-      <p class="blurb">Your design is a small <em>recipe</em>. GitHub Actions runs Blender headless and publishes a ready-to-use <strong>.glb</strong> model (with animation) into the gallery below — completely free, no install.</p>
+      <p class="blurb"><strong>Offline build (recommended):</strong> your model is exported as a ready-to-use <strong>.glb</strong> (with animation) right in this browser — instantly, free, works without any account or connection. The optional Blender build on GitHub Actions below produces the higher-detail version.</p>
 
-      <button id="btnDispatch" type="button" class="btn primary big">
+      <button id="btnBuildOffline" type="button" class="btn primary big">
+        <span class="btn-icon" data-icon="download"></span> Build offline in this browser (instant)
+      </button>
+
+      <div class="btn-row wrap">
+        <button id="btnImportFile" type="button" class="btn ghost">
+          <span class="btn-icon" data-icon="cube"></span> Open file from this device…
+        </button>
+        <input id="importFileInput" type="file" accept=".glb,.gltf,.obj,.json" hidden>
+      </div>
+      <p class="blurb">Your own files stay on your device: open a <strong>.glb / .gltf / .obj</strong> model or a recipe <strong>.json</strong> here — or simply drag &amp; drop a model onto the preview above.</p>
+
+      <h3 class="build-subhead">Optional: high-quality Blender build (GitHub Actions)</h3>
+      <p class="blurb">Your design is also a small <em>recipe</em>. GitHub Actions runs Blender headless and publishes the detailed <strong>.glb</strong> (subdivision, skinning, PBR textures) into the gallery — completely free, no install.</p>
+
+      <button id="btnDispatch" type="button" class="btn big">
         <span class="btn-icon" data-icon="rocket"></span> Build with GitHub Actions
       </button>
       <p id="buildStatus" class="build-status" role="status" aria-live="polite"></p>
@@ -180,8 +198,17 @@
     </div>
     <div id="galleryGrid" class="gallery-grid"></div>
     <p id="galleryEmpty" class="blurb gallery-empty">
-      Nothing here yet. Customise a model, press <strong>Build with GitHub Actions</strong>, wait a few minutes,
-      then refresh this gallery — your finished <strong>.glb</strong> (with animation) will appear here, ready to view and download.
+      Nothing here yet. Customise a model, press <strong>Build offline</strong> for an instant .glb on this device,
+      or use the optional GitHub Actions build — finished models appear here, ready to view and download.
+    </p>
+
+    <div class="gallery-head local-head">
+      <h3 class="panel-title"><span class="step-dot">★</span> On this device (offline)</h3>
+    </div>
+    <div id="localGalleryGrid" class="gallery-grid"></div>
+    <p id="localGalleryEmpty" class="blurb gallery-empty">
+      Nothing saved here yet. Models you build offline or import from this device are stored only in your browser
+      (IndexedDB) — available offline, no account, nothing leaves your device unless you download/share the file yourself.
     </p>
   </section>
 

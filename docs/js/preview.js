@@ -6,6 +6,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PRESETS } from "./params.js";
@@ -216,6 +218,79 @@ export class ModelPreview {
       if (action) { action.reset().fadeIn(0.15).play(); this.activeAction = action; }
     }
     if (this.poseFn) { this.poseFn.clip = clip; this.poseFn(0); }
+  }
+
+  fitToModel() {
+    const box = new THREE.Box3().setFromObject(this.model);
+    const center = box.getCenter(V(0, 0, 0));
+    const size = box.getSize(V(0, 0, 0)).length();
+    if (isFinite(size) && size > 0) this.fitCamera(center, size);
+  }
+
+  // Load a user's own OBJ model from their device (offline resource).
+  async loadOBJ(url) {
+    this.disposeModel();
+    this.mode = "glb";
+    const obj = await new OBJLoader().loadAsync(url);
+    this.model = obj;
+    this.model.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    this.scene.add(this.model);
+    this.mixer = null; this.actions = {}; this.activeAction = null;
+    this.fitToModel();
+    this.applyWireframe();
+    return [];
+  }
+
+  // Bake the parametric pose function into a real AnimationClip by sampling
+  // every node's local transform over one loop. The exporter resolves track
+  // nodes by uuid (PropertyBinding.findNode), so tracks are named "<uuid>.position" etc.
+  bakeClip() {
+    const [dur] = CLIP_TIMING[this.clip] || [4, 1];
+    const fps = 30;
+    const frames = Math.max(8, Math.round(dur * fps));
+    const objs = [];
+    this.model.traverse((o) => objs.push(o));
+    const data = new Map(objs.map((o) => [o, { p: [], q: [], s: [], scaled: false }]));
+    const record = () => {
+      for (const o of objs) {
+        const d = data.get(o);
+        d.p.push(o.position.x, o.position.y, o.position.z);
+        d.q.push(o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w);
+        d.s.push(o.scale.x, o.scale.y, o.scale.z);
+        if (o.scale.x !== 1 || o.scale.y !== 1 || o.scale.z !== 1) d.scaled = true;
+      }
+    };
+    if (this.poseFn) this.poseFn.clip = this.clip;
+    for (let f = 0; f < frames; f++) {
+      this.poseFn(f / frames);
+      record();
+    }
+    this.poseFn(0); // loop-closure key at t = dur
+    record();
+    this.poseFn(0);
+    const times = new Float32Array(frames + 1);
+    for (let i = 0; i <= frames; i++) times[i] = i / fps;
+    const tracks = [];
+    for (const o of objs) {
+      const d = data.get(o);
+      tracks.push(new THREE.VectorKeyframeTrack(`${o.uuid}.position`, times, new Float32Array(d.p)));
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${o.uuid}.quaternion`, times, new Float32Array(d.q)));
+      if (d.scaled) tracks.push(new THREE.VectorKeyframeTrack(`${o.uuid}.scale`, times, new Float32Array(d.s)));
+    }
+    return new THREE.AnimationClip(this.clip || "idle", frames / fps, tracks);
+  }
+
+  // Export whatever is currently shown (parametric build, GLB, or imported
+  // model) to a binary GLB Blob — entirely on-device, no server/Actions.
+  async exportGLBBlob() {
+    if (!this.model) throw new Error("Nothing to export yet.");
+    let animations = [];
+    if (this.mode === "param" && this.poseFn) animations = [this.bakeClip()];
+    else if (this.mixer) animations = Object.values(this.actions).map((a) => a.getClip());
+    const exporter = new GLTFExporter();
+    const out = await exporter.parseAsync(this.model, { binary: true, animations, trs: true });
+    if (out instanceof ArrayBuffer) return new Blob([out], { type: "model/gltf-binary" });
+    return new Blob([JSON.stringify(out)], { type: "model/gltf+json" });
   }
 
   setPlaying(playing) { this.playing = playing; }

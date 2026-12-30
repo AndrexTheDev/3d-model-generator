@@ -52,7 +52,34 @@ const state = {
   glbEntry: null,
 };
 
-const preview = new ModelPreview($("#gl"));
+// The 3D preview is a nice-to-have: if WebGL is unavailable (old phone,
+// disabled hardware acceleration, …) the rest of the app — customiser,
+// recipe, offline + cloud builds — must keep working.
+const preview = (() => {
+  try {
+    return new ModelPreview($("#gl"));
+  } catch (err) {
+    console.warn("3D preview unavailable:", err);
+    const host = $("#gl");
+    if (host) {
+      const note = document.createElement("p");
+      note.className = "preview-unavailable";
+      note.textContent = "3D preview is not available on this device/browser — but you can still customise and build below.";
+      host.appendChild(note);
+    }
+    return {
+      clip: "idle",
+      setParametric() {},
+      setClip(clip) { this.clip = clip; },
+      setPlaying() {},
+      setWireframe() {},
+      setAutoRotate() {},
+      async loadGLB() { throw new Error("WebGL unavailable"); },
+      async loadOBJ() { throw new Error("WebGL unavailable"); },
+      async exportGLBBlob() { throw new Error("WebGL unavailable"); },
+    };
+  }
+})();
 
 // ---------------------------------------------------------------------------
 // Recipe
@@ -569,12 +596,32 @@ function renderSaved() {
     list.appendChild(li);
   }
 }
+// Only known parameters, clamped to their UI ranges — imported recipes and
+// restored drafts are untrusted input, exactly like on the Blender side.
+function sanitizeParams(generator, params) {
+  const out = { ...defaultParams(generator) };
+  if (!params || typeof params !== "object") return out;
+  for (const def of PARAM_DEFS[generator] || []) {
+    if (!(def.name in params)) continue;
+    const v = params[def.name];
+    if (def.kind === "range") {
+      const n = Number(v);
+      if (Number.isFinite(n)) out[def.name] = Math.max(def.min, Math.min(def.max, n));
+    } else if (def.kind === "color") {
+      if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) out[def.name] = v.toLowerCase();
+    } else if (def.kind === "select") {
+      if (def.options.some((o) => o.value === v)) out[def.name] = v;
+    }
+  }
+  return out;
+}
+
 function applyRecipe(recipe) {
   state.generator = GENERATORS[recipe.generator] ? recipe.generator : "character";
   state.preset = PRESETS[recipe.preset] ? recipe.preset : "medium";
   state.name = recipe.name || "Untitled";
   state.seed = recipe.seed ?? 42;
-  state.params = { ...defaultParams(state.generator), ...(recipe.params || {}) };
+  state.params = sanitizeParams(state.generator, recipe.params);
   if (recipe.animation?.clip) state.params.animation = recipe.animation.clip;
   if (recipe.generator && GENERATORS[state.generator] && !GENERATORS[state.generator].clips.includes(state.params.animation)) {
     state.params.animation = GENERATORS[state.generator].clips[0];
@@ -593,6 +640,241 @@ $("#btnSaveDesign").addEventListener("click", () => {
   storeSet("modelforge.saved.v1", saved.slice(0, 30));
   renderSaved();
   setStatus("Design saved in this browser.", "ok");
+});
+
+// ---------------------------------------------------------------------------
+// On-device models (offline mode): IndexedDB gallery, local GLB build,
+// importing the user's own files (.glb/.gltf/.obj/.json). Everything here
+// uses only this device — no GitHub, no server, no account.
+// ---------------------------------------------------------------------------
+const LOCAL_DB = "modelforge-local";
+
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) { reject(new Error("IndexedDB unavailable")); return; }
+    const req = indexedDB.open(LOCAL_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("models", { keyPath: "id" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbAll() {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("models", "readonly").objectStore("models").getAll();
+    tx.onsuccess = () => resolve(tx.result || []);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbRun(mode, run) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("models", mode);
+    run(tx.objectStore("models"));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("IndexedDB aborted"));
+  });
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function saveLocalModel(blob, name, kind) {
+  const item = {
+    id: `local-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+    name: name || "Untitled",
+    kind, // "glb" | "obj"
+    blob,
+    bytes: blob.size,
+    created_at: new Date().toISOString(),
+  };
+  try { await idbRun("readwrite", (s) => s.put(item)); } catch { /* storage blocked/full: download still happened */ }
+  renderLocalGallery();
+  return item;
+}
+
+async function renderLocalGallery() {
+  const grid = $("#localGalleryGrid");
+  if (!grid) return;
+  let items = [];
+  try { items = await idbAll(); } catch { items = []; }
+  items.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  grid.innerHTML = "";
+  $("#localGalleryEmpty").hidden = items.length > 0;
+  for (const item of items) {
+    const card = document.createElement("article");
+    card.className = "model-card";
+    card.innerHTML = `
+      <div class="model-card-top">
+        <span class="model-card-icon">${icon("cube", 22)}</span>
+        <h3>${escapeHtml(item.name)}</h3>
+      </div>
+      <div class="badges">
+        <span class="badge local">On this device</span>
+        <span class="badge preset">${escapeHtml(item.kind === "obj" ? "OBJ import" : "GLB")}</span>
+      </div>
+      <p class="meta">${formatBytes(item.bytes)} · ${String(item.created_at || "").slice(0, 10)}</p>`;
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button"; viewBtn.className = "btn small primary"; viewBtn.textContent = "View 3D";
+    viewBtn.addEventListener("click", () => loadLocalModel(item));
+    const dl = document.createElement("a");
+    dl.className = "btn small";
+    dl.download = `${slugify(item.name)}.${item.kind === "obj" ? "obj" : "glb"}`;
+    dl.addEventListener("click", (e) => { e.preventDefault(); downloadBlob(item.blob, dl.download); });
+    dl.innerHTML = `${icon("download", 16)} File`;
+    const delBtn = document.createElement("button");
+    delBtn.type = "button"; delBtn.className = "btn small ghost"; delBtn.setAttribute("aria-label", "Delete from this device");
+    delBtn.innerHTML = icon("trash", 16);
+    delBtn.addEventListener("click", async () => {
+      try { await idbRun("readwrite", (s) => s.delete(item.id)); } catch { /* ignore */ }
+      renderLocalGallery();
+    });
+    actions.append(viewBtn, dl, delBtn);
+    card.appendChild(actions);
+    grid.appendChild(card);
+  }
+}
+
+function showPreviewTab() {
+  document.body.dataset.tab = "preview";
+  $$(".mobile-tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === "preview")));
+  $("#panel-preview").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function loadLocalModel(item) {
+  state.mode = "glb";
+  state.glbEntry = { name: item.name, generator: "", preset: item.kind === "obj" ? "OBJ import" : "GLB (offline)", animations: [] };
+  updateModeUI();
+  $("#modeBadge").textContent = "Loading…";
+  $("#viewportLoading").hidden = false;
+  const url = URL.createObjectURL(item.blob);
+  try {
+    const names = item.kind === "obj" ? await preview.loadOBJ(url) : await preview.loadGLB(url);
+    $("#modeBadge").textContent = "Finished model (GLB)";
+    state.glbEntry.animations = names;
+    renderClipBar(names, preview.clip);
+    if (names.includes(preview.clip)) preview.setClip(preview.clip);
+    refreshStats();
+    showPreviewTab();
+  } catch (err) {
+    console.error(err);
+    $("#modeBadge").textContent = "Load failed";
+    setStatus("Could not load that model on this device.", "error");
+  } finally {
+    $("#viewportLoading").hidden = true;
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}
+
+// Build a real .glb on this device (Three.js GLTFExporter + baked animation).
+// Works completely offline; the Blender/GitHub Actions build remains the
+// optional high-quality path.
+$("#btnBuildOffline").addEventListener("click", async () => {
+  const btn = $("#btnBuildOffline");
+  btn.disabled = true;
+  setStatus("Building .glb on this device…", "");
+  try {
+    const blob = await preview.exportGLBBlob();
+    const name = state.mode === "param" ? (state.name || "Untitled Model") : (state.glbEntry?.name || state.name || "Model");
+    await saveLocalModel(blob, name, "glb");
+    downloadBlob(blob, `${slugify(name)}.glb`);
+    setStatus(`Built “${name}” offline as .glb (${formatBytes(blob.size)}) — downloaded and saved on this device. No GitHub Actions needed.`, "ok");
+  } catch (err) {
+    console.error(err);
+    setStatus("Offline build failed in this browser (WebGL required). You can still use the Blender build below.", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// --- Import the user's own files from this device ---------------------------
+async function importLocalFile(file) {
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  setStatus(`Opening “${file.name}” from this device…`, "");
+  try {
+    if (lower.endsWith(".json")) {
+      const recipe = JSON.parse(await file.text());
+      applyRecipe(recipe);
+      setStatus(`Recipe “${recipe.name || file.name}” loaded into the designer.`, "ok");
+      document.body.dataset.tab = "customize";
+      $$(".mobile-tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === "customize")));
+      return;
+    }
+    const isObj = lower.endsWith(".obj");
+    if (!isObj && !lower.endsWith(".glb") && !lower.endsWith(".gltf")) {
+      setStatus("Unsupported file. Please choose a .glb, .gltf, .obj model or a recipe .json.", "error");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    state.mode = "glb";
+    state.glbEntry = null;
+    updateModeUI();
+    $("#viewportLoading").hidden = false;
+    try {
+      const names = isObj ? await preview.loadOBJ(url) : await preview.loadGLB(url);
+      $("#modeBadge").textContent = isObj ? "Imported model" : "Finished model (GLB)";
+      renderClipBar(names, preview.clip);
+      if (names.includes(preview.clip)) preview.setClip(preview.clip);
+      const prettyName = file.name.replace(/\.[^.]+$/, "");
+      state.glbEntry = { name: prettyName, generator: "", preset: isObj ? "OBJ import" : "GLB import", animations: names };
+      refreshStats();
+      await saveLocalModel(file, prettyName, isObj ? "obj" : "glb");
+      showPreviewTab();
+      setStatus(`“${file.name}” loaded and saved under “On this device”.`, "ok");
+    } finally {
+      $("#viewportLoading").hidden = true;
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus("Could not open that file. Supported: .glb, .gltf, .obj and recipe .json (.gltf with external .bin/textures must be loaded from a folder/URL).", "error");
+  }
+}
+$("#btnImportFile").addEventListener("click", () => $("#importFileInput").click());
+$("#importFileInput").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  importLocalFile(f);
+});
+// Drag & drop onto the preview (and suppress browser navigation elsewhere).
+const viewportEl = $("#viewport");
+["dragenter", "dragover"].forEach((ev) => viewportEl.addEventListener(ev, (e) => {
+  e.preventDefault();
+  viewportEl.classList.add("drag-active");
+}));
+["dragleave", "drop"].forEach((ev) => viewportEl.addEventListener(ev, (e) => {
+  e.preventDefault();
+  viewportEl.classList.remove("drag-active");
+}));
+viewportEl.addEventListener("drop", (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  importLocalFile(f);
+});
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+
+// Reset the current design to this generator's defaults.
+$("#btnResetDesign").addEventListener("click", () => {
+  state.mode = "param";
+  state.glbEntry = null;
+  state.params = defaultParams(state.generator);
+  renderParamControls();
+  renderClipBar(GENERATORS[state.generator].clips, state.params.animation);
+  updateModeUI();
+  afterChange();
+  setStatus("Design reset to defaults.", "");
 });
 
 // ---------------------------------------------------------------------------
@@ -651,7 +933,7 @@ async function loadGallery() {
     grid.appendChild(card);
   }
 }
-$("#btnRefreshGallery").addEventListener("click", loadGallery);
+$("#btnRefreshGallery").addEventListener("click", () => { loadGallery(); renderLocalGallery(); });
 
 async function loadGLBEntry(entry, scroll) {
   state.mode = "glb";
@@ -706,11 +988,13 @@ function init() {
     state.preset = PRESETS[draft.preset] ? draft.preset : "medium";
     state.name = draft.name || "Demo Hero";
     state.seed = draft.seed ?? 42;
-    state.params = { ...defaultParams(state.generator), ...(draft.params || {}) };
+    state.params = sanitizeParams(state.generator, draft.params);
   }
   $("#modelName").value = state.name;
   $("#seedInput").value = state.seed;
   $("#btnRandom").innerHTML = icon("dice", 22);
+  const resetBtn = $("#btnResetDesign");
+  resetBtn.innerHTML = `${icon("rotate", 16)} ${resetBtn.textContent.trim()}`;
   updatePlayBtn();
   renderGenerators();
   renderPresets();
@@ -723,6 +1007,12 @@ function init() {
   preview.setParametric(state.generator, state.params, state.preset, state.seed);
   preview.setClip(state.params.animation || "idle");
   loadGallery();
+  renderLocalGallery();
+  // Offline shell: after the first visit the whole app (incl. the vendored
+  // three.js engine) is cached by the service worker and works offline.
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* http/file contexts */ });
+  }
 }
 
 init();

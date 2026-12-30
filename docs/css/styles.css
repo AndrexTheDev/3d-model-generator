@@ -149,6 +149,7 @@ input[type="text"], input[type="number"], input[type="password"], select {
 input:focus, select:focus { border-color: var(--accent-2); outline: none; }
 .seed-row { display: flex; gap: 8px; }
 .seed-row input { flex: 1; min-width: 0; }
+.reset-btn { margin: 2px 0 14px; }
 .icon-btn {
   width: var(--touch); height: var(--touch); flex: 0 0 auto;
   display: grid; place-items: center;
@@ -251,6 +252,14 @@ input[type="color"] {
 .tool-btn svg { width: 20px; height: 20px; }
 .tool-btn:hover { border-color: var(--accent); }
 .tool-btn[aria-pressed="true"] { background: var(--accent-grad); border-color: transparent; color: #fff; }
+/* drag & drop target highlight on the 3D viewport */
+.viewport-wrap.drag-active { outline: 3px dashed var(--accent-2); outline-offset: -8px; }
+.drag-active { outline-color: var(--accent-2); }
+.badge.local { background: rgba(89, 216, 255, 0.14); color: var(--accent-2); border-color: rgba(89, 216, 255, 0.45); }
+.build-subhead { margin: 22px 0 4px; font-size: 1rem; }
+.local-head { margin-top: 26px; }
+.btn-row { display: flex; gap: 8px; margin: 10px 0; }
+.btn-row.wrap { flex-wrap: wrap; }
 .preview-unavailable {
   padding: 24px; text-align: center; color: var(--muted); font-weight: 600;
 }

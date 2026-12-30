@@ -247,7 +247,70 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
 5. **In-CI thumbnails** via software rasterisation (e.g. headless
    `trender`-style GLB rendering) once worth the complexity.
 
-## 10. References
+## 10. Offline & local-first mode (added after review)
+
+Requirement change: **the app must work without GitHub Actions**, and should
+be able to use the user's own on-device resources. The Blender/Actions path
+stays as the optional high-quality builder; everything below became the
+default path.
+
+### 10.1 Vendored engine + service worker (true offline)
+
+three.js is no longer loaded from a CDN. The exact files used
+(≤ 1 MB: `three.module.min.js`, OrbitControls, GLTFLoader, GLTFExporter,
+OBJLoader, RoundedBoxGeometry, RoomEnvironment, BufferGeometryUtils) are
+committed under `docs/vendor/three/` with a local import map — builds are
+reproducible and immune to CDN outages. A service worker (`docs/sw.js`)
+precaches the app shell + vendor files and then serves stale-while-revalidate
+for all same-origin GETs, so after the first visit the site is a fully
+offline PWA (manifest already present). Pitfall found in testing: one wrong
+asset path (`loaders/` vs `exporters/` for GLTFExporter) makes
+`cache.addAll` fail the whole install — all precache URLs are now fetch-verified.
+
+### 10.2 On-device GLB build (no Actions, no account)
+
+**Build offline** in the browser: the parametric model currently shown is
+exported with three's `GLTFExporter` (binary GLB). Animations are *baked* by
+sampling the same pose functions that drive the live preview at 30 fps over
+one loop and recording every node's local position/quaternion(/scale) into
+`VectorKeyframeTrack`/`QuaternionKeyframeTrack`s named `<node-uuid>.position`
+— the exporter resolve nodes via `PropertyBinding.findNode`, which matches
+uuids, so duplicate node names are harmless. The exported file was verified
+with the repo's own strict validator (character walk: 13,364 tris, walk clip
+2.4 s / 123 channels, valid). Trade-off vs. Blender: node-hierarchy animation
+instead of a skinned mesh, no subdivision surface, flat PBR colours instead
+of generated texture maps — declared honestly in the UI and README, and the
+reason the Blender path remains as an option rather than being deleted.
+
+### 10.3 User's own resources (import + local gallery)
+
+- **Import**: `.glb`/`.gltf` via GLTFLoader, `.obj` via OBJLoader, recipe
+  `.json` (sanitised through the same clamp/whitelist rules as drafts).
+  Entry points: file picker **and drag & drop onto the viewport**.
+  (`.gltf` files referencing external `.bin`/textures need their folder —
+  blob URLs cannot resolve siblings; the error message says so.)
+- **On-device gallery**: built/imported models are stored as Blobs in
+  IndexedDB (`modelforge-local`), rendered in the “On this device” gallery
+  with view/download/delete, and survive reloads/work offline. Object URLs
+  are revoked after load; storage failures (private mode, quota) degrade to
+  “download only” without breaking the build.
+- Imported scenes re-export through the same GLB exporter (e.g. OBJ → GLB).
+
+### 10.4 Systematic hardening bundled with this change
+
+- Recipe/draft import is sanitised (`sanitizeParams`): unknown keys dropped,
+  ranges clamped, colours/enums whitelisted — mirroring the Python side.
+- WebGL-unavailable fallback stub: customiser, recipes and both build paths
+  keep working on devices without WebGL (preview becomes a notice).
+- Import-map/CDN removal also removes a tracking/availability dependency.
+- “Reset design to defaults” button; viewport drag-over highlight;
+  `preventDefault` on window drop so a missed drop never navigates away.
+- Browser-tested end-to-end (headless Chromium): offline export magic bytes
+  (`glTF`), strict-validator pass on the exported file, import via picker
+  and drag-&-drop, IndexedDB persistence across reload, SW registration,
+  generator smoke on mobile — 25/25 checks, zero console errors.
+
+## 11. References
 
 - Blender glTF exporter documentation (apply modifiers, animation modes).
 - MakeHuman Community — MPFB 2 documentation & licensing (GPL code, CC0 core

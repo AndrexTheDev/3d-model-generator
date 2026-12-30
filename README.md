@@ -2,11 +2,18 @@
 
 Create your own procedural **3D models with animation** — characters, robots,
 creatures, cars, swords, trees, rocks and crystals — designed in your browser
-and built for real by **headless Blender on GitHub Actions**, then published
-back to this website as ready-to-use **GLB** files.
+and built as ready-to-use **GLB** files. Two ways to build, both free:
 
-- **100% free**: GitHub Pages hosting + GitHub Actions builds (public repo) + Blender (GPL). No installs, no accounts on third-party services, no paid APIs.
-- **No computer needed**: everything runs on GitHub's free CPU runners. Your phone is enough to design and trigger a build.
+- **Offline build (instant, on your device):** the browser exports a real
+  `.glb` with baked animation immediately — no account, no server, works
+  offline after the first visit (the app is a PWA with a service worker).
+  You can also open your own `.glb`/`.obj` models and recipe files from your
+  device (drag & drop) and keep everything in a local on-device gallery.
+- **Blender build (optional, higher detail):** GitHub Actions runs headless
+  Blender and publishes the detailed model back into the site gallery.
+
+- **100% free**: GitHub Pages hosting + GitHub Actions builds (public repo) + Blender (GPL) + vendored three.js (MIT). No installs, no accounts on third-party services, no paid APIs.
+- **No computer needed**: your phone is enough to design and to build — offline included.
 - **Open source** (MIT): every generator is plain Python (`bpy`), every recipe is a small JSON file you own.
 - **Mobile & desktop**: the site is a single-page app with a touch-first tab layout on phones and a three-column studio layout on desktop.
 
@@ -30,9 +37,16 @@ back to this website as ready-to-use **GLB** files.
 Open the site, pick a generator (Character is the flagship), tweak sliders,
 choose a preset and an animation clip. The centre viewport is a live preview.
 
-### 3. Build it (two free ways)
+### 3. Build it
 
-**One-tap (recommended):** connect a GitHub token once (Build panel →
+**Offline (recommended, instant):** press **Build offline in this browser**.
+Your phone/tablet/PC exports the model as a `.glb` (with the selected
+animation baked in) and downloads it — no GitHub account, no connection
+needed after the first visit. Models you build or import this way are kept
+in the **“On this device”** gallery (browser IndexedDB) and can be re-opened,
+downloaded again or deleted at any time.
+
+**High-quality Blender build (optional):** connect a GitHub token once (Build panel →
 “Connect GitHub”). Create a *fine-grained* personal token scoped to this repo
 with **Actions: Read/write** and **Contents: Read/write**. It is stored only
 in your browser and is used solely to call `api.github.com` to start the
@@ -85,7 +99,10 @@ Start with **Medium**; pick **High/Ultra** when you need close-up detail.
 ## How it works
 
 ```
-Browser (GitHub Pages, static)
+Browser (GitHub Pages, static, also installable PWA)
+  ├─ OFFLINE: three.js builds the model → pose sampling bakes the animation
+  │            → GLTFExporter writes .glb → download + IndexedDB gallery
+  ├─ IMPORT:   your own .glb/.gltf/.obj/.json files (picker / drag & drop)
   │  recipe JSON  ── workflow_dispatch (token) ──┐
   │                or push requests/*.json ──────┤
   ▼                                               ▼
@@ -123,6 +140,11 @@ You only need local tools if you want to iterate on the generators themselves.
 cd docs
 python3 -m http.server 8000   # then open http://localhost:8000
 ```
+
+three.js is **vendored** under `docs/vendor/` (no CDN), and `docs/sw.js`
+caches the app shell — after the first load everything also works offline.
+Serve over `https://` (or localhost) for the service worker; plain `file://`
+still works for the offline build, minus the SW cache.
 
 **Generate a model**
 
@@ -173,7 +195,9 @@ docs/                  GitHub Pages site (no build step)
   css/styles.css       responsive studio UI (mobile tabs / desktop grid)
   js/params.js         parameter definitions (mirror of blender/recipes.py)
   js/preview.js        three.js live preview + GLB viewer
-  js/app.js            UI, recipes, token dispatch, gallery
+  js/app.js            UI, recipes, offline build/import, local gallery, token dispatch, gallery
+  sw.js                service worker (offline cache)
+  vendor/three/        vendored three.js + addons (no CDN dependency)
   models/              published GLBs + index.json (written by CI)
   PIPELINE.md          pipeline research & design decisions
 blender/               Blender-side generators (pure bpy Python)
@@ -197,7 +221,7 @@ tests/                 unit tests (recipes, GLB validator, publisher)
 | Component | Licence | Role |
 |---|---|---|
 | Blender 4.5 LTS (runner download) | GPLv3 | Headless modelling, rigging, animation, glTF export |
-| three.js (CDN) | MIT | Browser preview + gallery GLB viewer |
+| three.js (vendored in `docs/vendor/`) | MIT | Browser preview, offline GLB export, gallery viewer |
 | This repository’s code | MIT | Generators, workflows, website |
 | Generated GLB models | Yours to use freely (CC0-style) | Produced from procedural code + your parameters |
 | GitHub Actions / Pages | GitHub free tier (public repos) | CI builds + static hosting |
@@ -223,8 +247,11 @@ runtime dependency, so builds stay reproducible and asset-free.
 
 ## Honest limitations
 
-- The browser preview is an *approximation* (three.js primitives). The final
-  model is the Blender build — expect it to look noticeably better.
+- The browser preview — and the **offline .glb export** — use three.js
+  geometry: very good for stylised models/games and instant sharing, but
+  without subdivision surfaces or baked PBR textures. For maximum detail
+  (subdivision smoothing, generated PBR texture maps, skinned meshes) use the optional Blender
+  build; it is no longer required to get a usable model.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   MPFB2 is the roadmap item documented in `docs/PIPELINE.md`.
