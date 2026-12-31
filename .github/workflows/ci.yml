@@ -39,11 +39,59 @@ jobs:
       - name: Smoke-test every generator recipe
         run: |
           set -euo pipefail
-          for gen in character robot creature car sword tree rock; do
+          for gen in character robot creature car sword tree rock shield; do
             python3 tools/make_recipe.py --generator "$gen" --preset low --name "CI $gen" --seed 1 --out - > /dev/null
             echo "recipe OK: $gen"
           done
           python3 -m json.tool schema/recipe.schema.json > /dev/null
           python3 -m json.tool docs/models/index.json > /dev/null
           python3 -m json.tool examples/hero-character.json > /dev/null
+          for f in examples/*.json; do
+            python3 -c "import json,sys; sys.path.insert(0,'blender'); import recipes; recipes.normalize_recipe(json.load(open(sys.argv[1])))" "$f"
+            echo "example OK: $f"
+          done
           echo "JSON OK"
+
+  build-smoke:
+    # Real-Blender smoke build of every generator at the low preset.
+    # Catches runtime errors in the builders (not just recipe plumbing)
+    # on every PR. Mirrors the Blender download in generate.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: .build/blender
+          key: blender-4.5.0-linux-x64-v1
+
+      - name: Download Blender (official portable build, checksum-verified)
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BLENDER_VERSION="4.5.0"
+          SERIES="4.5"
+          BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
+          mkdir -p .build
+          curl -fsSL --retry 3 -o .build/blender.tar.xz "${BASE}.tar.xz"
+          curl -fsSL --retry 3 -o .build/blender.sha256 "${BASE}.sha256"
+          grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" .build/blender.sha256 | sha256sum -c -
+          mkdir -p .build/blender
+          tar -xJf .build/blender.tar.xz -C .build/blender --strip-components=1
+          .build/blender/blender --version | head -n 2
+
+      - name: Build every generator (low preset) and strict-validate
+        run: |
+          set -euo pipefail
+          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          test -n "$BLENDER_BIN"
+          for gen in character robot creature car sword tree rock shield; do
+            python3 tools/make_recipe.py --generator "$gen" --preset low --name "Smoke $gen" --seed 3 --out "smoke-$gen.json"
+            "$BLENDER_BIN" -b --factory-startup --python blender/generate.py -- \
+              --recipe "smoke-$gen.json" --output-dir "smoke-out/$gen"
+            python3 tools/validate_glb.py "smoke-out/$gen/model.glb" --strict > /dev/null
+            echo "BUILD OK: $gen"
+          done

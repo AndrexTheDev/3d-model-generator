@@ -398,8 +398,16 @@ function buildHumanoid(p, cfg, robot) {
     hips.add(plate);
     const core = mesh(new THREE.CylinderGeometry(H * 0.032, H * 0.032, H * 0.02, 20), std(p.glow_color, { emission: p.glow_color, emissionStrength: 2.4, rough: 0.3 }), 0, H * 0.72 - hipY, H * 0.115);
     core.rotation.x = Math.PI / 2; hips.add(core);
-    const pack = mesh(new RoundedBoxGeometry(H * 0.18, H * 0.26, H * 0.06, 2, H * 0.015), darkM, 0, H * 0.70 - hipY, -H * 0.115);
-    hips.add(pack);
+    if ((p.backpack || "box") === "box") {
+      const pack = mesh(new RoundedBoxGeometry(H * 0.18, H * 0.26, H * 0.06, 2, H * 0.015), darkM, 0, H * 0.70 - hipY, -H * 0.115);
+      hips.add(pack);
+    } else if (p.backpack === "tanks") {
+      for (const sx of [-1, 1]) {
+        const tank = mesh(new THREE.CylinderGeometry(H * 0.046, H * 0.046, H * 0.28, Math.max(Math.floor(seg / 2) + 6, 12)), skinM, sx * H * 0.055, H * 0.70 - hipY, -H * 0.125);
+        hips.add(tank);
+        hips.add(mesh(sphere(H * 0.047, 12), accentM, sx * H * 0.055, H * 0.845 - hipY, -H * 0.125));
+      }
+    }
   } else {
     const waistRx = H * 0.082 * (1 + weight * 0.35);
     const chestRx = H * 0.096 * (p.shoulder_width || 1) * (0.92 + muscle * 0.22);
@@ -887,6 +895,22 @@ function buildCreature(p, cfg, seed) {
       g.add(mesh(geo, wingMat, 0, 0, 0));
       root.add(g);
       wingGroups.push({ g, s });
+    }
+  }
+
+  if (p.mane && p.mane !== "none") {
+    const maneLong = p.mane === "long";
+    const maneN = maneLong ? 9 : 6;
+    const maneM = std("#5d5244", { rough: 0.85 });
+    for (let i = 0; i < maneN; i++) {
+      const tt = i / Math.max(maneN - 1, 1);
+      const my = bodyY + bodyR * (0.98 - tt * 0.12);
+      const mz = bodyLen * 0.34 - tt * bodyLen * (maneLong ? 0.46 : 0.24);
+      const rScale = (1.18 - tt * 0.5) * (maneLong ? 1.15 : 0.8);
+      const segM = mesh(sphere(S * 0.13 * rScale, 12), maneM, 0, my - S * 0.02, mz);
+      segM.scale.set(0.26, 1, 1);
+      segM.rotation.x = 0.25;
+      root.add(segM);
     }
   }
 

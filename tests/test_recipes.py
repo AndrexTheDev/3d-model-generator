@@ -111,6 +111,22 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "creature", "params": {"tail_style": "bushy"}})
         self.assertEqual(r["params"]["tail_style"], "long")
 
+    def test_robot_backpack_enum(self):
+        r = recipes.normalize_recipe({"generator": "robot"})
+        self.assertEqual(r["params"]["backpack"], "box")
+        r = recipes.normalize_recipe({"generator": "robot", "params": {"backpack": "tanks"}})
+        self.assertEqual(r["params"]["backpack"], "tanks")
+        r = recipes.normalize_recipe({"generator": "robot", "params": {"backpack": "jetpack"}})
+        self.assertEqual(r["params"]["backpack"], "box")
+
+    def test_creature_mane_enum(self):
+        r = recipes.normalize_recipe({"generator": "creature"})
+        self.assertEqual(r["params"]["mane"], "none")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"mane": "long"}})
+        self.assertEqual(r["params"]["mane"], "long")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"mane": "mohawk"}})
+        self.assertEqual(r["params"]["mane"], "none")
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

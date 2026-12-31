@@ -433,6 +433,21 @@ builder). Verified with Blender renders (club/spade/full beard),
 strict-valid GLBs, and browser checks for param presence/absence per
 generator.
 
+### 10.13 CI hardening + robot backpacks + creature mane
+
+CI (`ci.yml`) now also: (a) smoke-normalizes *every* example recipe and
+includes `shield` in the generator list (it was missing); (b) runs a
+schema↔recipes sync unit test (`tests/test_schema_sync.py`) so
+`schema/recipe.schema.json` can never silently drift from
+`blender/recipes.py` ranges/enums or the generator enum; and (c) has a
+`build-smoke` job that downloads the checksum-verified portable Blender
+(same pattern/cache as `generate.yml`), builds all 8 generators at the low
+preset and strict-validates each GLB — the job's commands were simulated
+locally with pip-`bpy` (8/8 OK in ~15 s). Content additions: robot
+`backpack` (none/box/twin oxygen tanks with accent caps) and creature
+`mane` (none/short/long flattened ridge segments along the neck/back in
+darkened fur), both mirrored in the preview.
+
 ## 11. References
 
 - Blender glTF exporter documentation (apply modifiers, animation modes).

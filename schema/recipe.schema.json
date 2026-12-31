@@ -331,6 +331,15 @@
           "type": "boolean",
           "default": false,
           "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
+        },
+        "backpack": {
+          "type": "string",
+          "enum": [
+            "none",
+            "box",
+            "tanks"
+          ],
+          "default": "box"
         }
       },
       "required": []
@@ -446,6 +455,15 @@
             "spade"
           ],
           "default": "long"
+        },
+        "mane": {
+          "type": "string",
+          "enum": [
+            "none",
+            "short",
+            "long"
+          ],
+          "default": "none"
         }
       },
       "required": []

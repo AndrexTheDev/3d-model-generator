@@ -72,8 +72,8 @@ GPU — GitHub’s free runners are CPU-only, by design.
 | Generator | Highlights | Animation clips |
 |---|---|---|
 | **Character** | Parametric body (height, muscle, proportions), shaped head/jaw/nose, eyes/brows/mouth, 7 hairstyles, optional beard (short/full), 9 outfits (casual, sport, formal with blazer, fantasy tunic+boots, armor+helmet, dress, sci-fi suit, rogue with hood + cape, mage robe + pointed hat), PBR skin/fabric/metal textures | idle, walk, run, wave, jump, dance, sit, talk |
-| **Robot** | Mechanical humanoid, round/box/visor head, glowing visor & core, antenna, claw or blaster arms, biped or digitigrade legs | idle, walk, wave, jump, dance |
-| **Creature** | Quadruped with neck/head/tail/leg rig, pointy/floppy/round ears, horns or branching antlers, back spikes, belly patch, optional flapping wings (small/large), tail styles (none/short/long/club/spade) | idle, walk, run, sit, jump |
+| **Robot** | Mechanical humanoid, round/box/visor head, glowing visor & core, antenna, claw or blaster arms, biped or digitigrade legs, backpack styles (none/box/twin tanks) | idle, walk, wave, jump, dance |
+| **Creature** | Quadruped with neck/head/tail/leg rig, pointy/floppy/round ears, horns or branching antlers, back spikes, belly patch, optional flapping wings (small/large), tail styles (none/short/long/club/spade), optional mane ridge | idle, walk, run, sit, jump |
 | **Car** | Sedan / SUV / sports / pickup (open bed), glass cabin, lights, mirrors, spoiler, detailed wheels | idle, drive, turntable |
 | **Sword** | Diamond-section blade (straight / curved / dagger styles), cross/round/gem guards, wrapped grip, gem pommel | idle, spin, float |
 | **Shield** | Round / kite / heater / tower plate with curved face, metal rim, dome or spike boss, painted emblem (cross / stripe / disc) | idle, spin, float |

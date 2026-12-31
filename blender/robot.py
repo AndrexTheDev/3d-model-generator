@@ -147,11 +147,22 @@ def build(recipe, cfg):
                  (torso_rx * 1.45, torso_ry * 1.5, H * 0.11), dark,
                  bevel=H * 0.016, bevel_segments=bevel_seg)
     sk(pelvis, ["hips", "spine"], sub=0)
-    # Backpack
-    pack = box("Backpack", _v(0, torso_ry * 1.15, H * 0.70),
-               (torso_rx * 1.2, H * 0.06, H * 0.26), dark,
-               bevel=H * 0.012, bevel_segments=bevel_seg)
-    sk(pack, ["chest", "spine"], sub=0)
+    # Backpack: none / box / twin tanks
+    backpack_style = p.get("backpack", "box")
+    if backpack_style == "box":
+        pack = box("Backpack", _v(0, torso_ry * 1.15, H * 0.70),
+                   (torso_rx * 1.2, H * 0.06, H * 0.26), dark,
+                   bevel=H * 0.012, bevel_segments=bevel_seg)
+        sk(pack, ["chest", "spine"], sub=0)
+    elif backpack_style == "tanks":
+        for sx in (-1, 1):
+            tank = limb(f"Tank.{sx}", _v(sx * torso_rx * 0.45, torso_ry * 1.22, H * 0.56),
+                        _v(sx * torso_rx * 0.45, torso_ry * 1.22, H * 0.84),
+                        H * 0.046, H * 0.046, primary, seg=max(radial // 2 + 4, 12))
+            sk(tank, ["chest", "spine"], sub=0)
+            cap = ellipsoid(f"TankCap.{sx}", _v(sx * torso_rx * 0.45, torso_ry * 1.22, H * 0.845),
+                            (H * 0.047, H * 0.047, H * 0.02), accent, seg=12, rings=8)
+            sk(cap, ["chest", "spine"], sub=0)
 
     # Head
     if p["head_style"] == "box":

@@ -261,6 +261,26 @@ def build(recipe, cfg):
                             size * 0.045, spike_mat, seg=max(radial // 2, 8))
             sk(spike, ["hips", "spine", "chest"])
 
+    # Mane: flattened ridge segments along the neck/back top.
+    mane_style = p.get("mane", "none")
+    if mane_style != "none":
+        mane_long = mane_style == "long"
+        mane_n = 9 if mane_long else 6
+        _fc = p["fur_color"].lstrip("#")
+        _dark = "#" + "".join(f"{int(int(_fc[i:i + 2], 16) * 0.5):02x}" for i in (0, 2, 4))
+        mane_mat = make_material("Mane", _dark, roughness=0.85, texture_kind="fabric",
+                                 texture_size=max(tex_size // 2, 256), seed=seed + 21)
+        for i in range(mane_n):
+            tt = i / max(mane_n - 1, 1)
+            y = -body_len * 0.34 + tt * body_len * (0.46 if mane_long else 0.24)
+            z = body_z + body_r * (0.98 - tt * 0.12) + size * 0.04
+            r_scale = (1.18 - tt * 0.5) * (1.15 if mane_long else 0.8)
+            seg_mane = ellipsoid(
+                f"Mane.{i}", _v(0, y, z - size * 0.08),
+                (size * 0.034, size * 0.13, size * 0.13 * r_scale),
+                mane_mat, seg=max(radial // 2, 10), rings=10)
+            sk(seg_mane, ["head", "neck", "chest", "spine"], big=True)
+
     # Wings: membrane loft between the arm bone, a rear strut point and a
     # trailing-edge midpoint (thin double-sided sheet, skinned to the wing bone).
     if wings != "none":
