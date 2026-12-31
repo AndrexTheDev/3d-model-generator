@@ -103,12 +103,20 @@ def parse_glb(path):
     skins = gltf.get("skins", [])
     info["skins"] = len(skins)
     info["joints"] = sum(len(s.get("joints", [])) for s in skins)
+    # Only primitives of meshes actually skinned by this skin must carry
+    # JOINTS_0/WEIGHTS_0; static meshes elsewhere in the file legitimately
+    # do not (checking every mesh false-positives on unskinned geometry).
+    skin_meshes = {}
+    for node in gltf.get("nodes", []):
+        if "skin" in node and "mesh" in node:
+            skin_meshes.setdefault(node["skin"], set()).add(node["mesh"])
     for si, skin in enumerate(skins):
         if not skin.get("joints"):
             errors.append(f"skin {si}: no joints")
         if "inverseBindMatrices" not in skin:
             warnings.append(f"skin {si}: no inverseBindMatrices (exporter should add them)")
-        for mesh in meshes:
+        for mi in skin_meshes.get(si, ()):
+            mesh = meshes[mi] if mi < len(meshes) else {}
             for prim in mesh.get("primitives", []):
                 attrs = prim.get("attributes", {})
                 if "JOINTS_0" not in attrs or "WEIGHTS_0" not in attrs:

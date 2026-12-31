@@ -88,20 +88,6 @@ jobs:
           fi
           ls -lh out
 
-      - name: List export objects (diagnostics)
-        run: |
-          set -euo pipefail
-          "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
-          import bpy
-          bpy.ops.wm.open_mainfile(filepath='out/model.blend')
-          lines = []
-          for o in bpy.data.objects:
-              if o.type == 'MESH':
-                  arm = [m.object.name if m.object else '?' for m in o.modifiers if m.type == 'ARMATURE']
-                  lines.append(f'{o.name}: vgroups={len(o.vertex_groups)} armature_mods={arm} parent={o.parent.name if o.parent else None}'.replace('%', '%25'))
-          print('::warning::Export meshes: ' + '%0A'.join(lines))
-          "
-
       - name: Validate GLB
         run: |
           set -euo pipefail

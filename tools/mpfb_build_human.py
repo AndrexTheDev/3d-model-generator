@@ -77,18 +77,27 @@ def main():
         (HumanService, TargetService, AssetService,
          HumanObjectProperties, LocationService) = load_services()
     except ValueError as exc:
-        # The extension may be installed but not imported yet (e.g. Blender
-        # was launched with --factory-startup, which skips user-preference
-        # extensions). Import the package by name and retry once.
-        imported = False
-        for candidate in ("mpfb", "bl_ext.user_default.mpfb"):
+        # Installed but not registered/imported in this process (pip `bpy`
+        # module, or Blender launched with --factory-startup): enable the
+        # extension by module name so its services import, then retry.
+        enabled = False
+        for module_name in ("bl_ext.user_default.mpfb", "mpfb"):
             try:
-                importlib.import_module(candidate)
-                imported = True
+                bpy.ops.preferences.addon_enable(module=module_name)
+                enabled = True
                 break
             except Exception:
                 continue
-        if not imported:
+        if not enabled:
+            for candidate in ("bl_ext.user_default.mpfb.services.humanservice",
+                              "mpfb.services.humanservice"):
+                try:
+                    importlib.import_module(candidate)
+                    enabled = True
+                    break
+                except Exception:
+                    continue
+        if not enabled:
             raise SystemExit(
                 "MPFB2 is not installed/enabled in this Blender. "
                 "Run tools/setup_mpfb.sh first (see docs/PIPELINE.md §10.9)."
@@ -233,9 +242,12 @@ def main():
     except Exception as exc:
         print(f"MPFB: export-copy/bake skipped ({exc}); exporting the working character")
 
-    # Sanitize the export copy: drop proxy/helper meshes and any mesh that
-    # carries an Armature modifier but has no vertex groups. Those export
-    # as glTF skins whose primitives lack JOINTS_0/WEIGHTS_0 (invalid).
+    # Clean the scene down to the export hierarchy before saving/exporting:
+    # 1) drop proxy/helper meshes and weightless skinned meshes (they would
+    #    export as glTF skins whose primitives lack JOINTS_0/WEIGHTS_0);
+    # 2) delete everything else outside the export copy (factory Cube/
+    #    Camera/Light and the working character + rig) so the GLB holds
+    #    exactly one skinned character.
     removed = []
     for obj in list(bpy.data.objects):
         if obj.type != "MESH" or obj == export_basemesh:
@@ -244,8 +256,32 @@ def main():
         if "proxy" in obj.name.lower() or (arm_mods and len(obj.vertex_groups) == 0):
             removed.append(obj.name)
             bpy.data.objects.remove(obj, do_unlink=True)
+    keep_names = set()
+    roots = []
+    if export_basemesh is not None:
+        roots.append(export_basemesh)
+        for m in export_basemesh.modifiers:
+            if m.type == "ARMATURE" and m.object:
+                roots.append(m.object)
+    if export_root is not None and hasattr(export_root, "children"):
+        roots.append(export_root)
+    elif export_root is not None:
+        roots.extend(list(export_root.objects))
+
+    def _collect(o):
+        keep_names.add(o.name)
+        for c in o.children:
+            _collect(c)
+
+    for r in roots:
+        _collect(r)
+    if export_basemesh is not None and keep_names:
+        for obj in list(bpy.data.objects):
+            if obj.name not in keep_names:
+                removed.append(obj.name)
+                bpy.data.objects.remove(obj, do_unlink=True)
     if removed:
-        print(f"MPFB: removed export leftovers: {removed}")
+        print(f"MPFB: removed non-export objects: {removed}")
 
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
     glb_path = os.path.join(args.output_dir, f"{args.file_name}.glb")
@@ -253,8 +289,10 @@ def main():
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB",
                               export_apply=True, export_yup=True)
 
-    armature = rig if rig and rig.type == "ARMATURE" else next(
-        (o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    # NB: `rig` (the working armature) was deleted by the cleanup above;
+    # touching it now would raise ReferenceError. The export armature is
+    # the only armature left in the scene.
+    armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     bones = [b.name for b in armature.data.bones] if armature else []
     triangles = 0
     for ob in bpy.data.objects:
