@@ -149,11 +149,11 @@ jobs:
           SERIES="${BLENDER_VERSION%.*}"
           BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
           mkdir -p .build
-          curl -fsSL --retry 3 -o .build/blender.tar.xz "${BASE}.tar.xz"
-          curl -fsSL --retry 3 -o .build/blender.sha256 "${BASE}.sha256"
-          grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" .build/blender.sha256 | sha256sum -c -
+          curl -fsSL --retry 3 -o ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" "${BASE}.tar.xz"
+          curl -fsSL --retry 3 -o .build/blender.sha256 "https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}.sha256"
+          (cd .build && grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" blender.sha256 | sha256sum -c -)
           mkdir -p .build/blender
-          tar -xJf .build/blender.tar.xz -C .build/blender --strip-components=1
+          tar -xJf ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -C .build/blender --strip-components=1
           .build/blender/blender --version | head -n 2
 
       - name: Build model with headless Blender
