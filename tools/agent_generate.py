@@ -247,12 +247,60 @@ def parse_args(argv):
     p.add_argument("--repo-root", default=REPO_ROOT)
     p.add_argument("--skip-validate", action="store_true")
     p.add_argument("--timeout", type=int, default=900, help="per-subprocess timeout seconds")
+    p.add_argument("--list-generators", action="store_true",
+                   help="print generator/preset/clip overview as JSON and exit (no Blender needed)")
+    p.add_argument("--describe", metavar="GENERATOR", default=None,
+                   help="print one generator's full parameter spec as JSON and exit")
     return p.parse_args(argv)
+
+
+def describe_generator(recipes_mod, name):
+    """Machine-readable spec of one generator (params, ranges, clips)."""
+    specs = recipes_mod.PARAM_SPECS.get(name, {})
+    params = {}
+    for pname, (kind, lo, hi, default) in specs.items():
+        entry = {"type": kind, "default": default}
+        if kind == "enum":
+            entry["values"] = list(lo)
+        elif kind in ("float", "int"):
+            entry["min"], entry["max"] = lo, hi
+        params[pname] = entry
+    return {
+        "generator": name,
+        "presets": list(recipes_mod.PRESET_TABLE),
+        "clips": list(recipes_mod.ANIMATION_CLIPS.get(name, ())),
+        "params": params,
+    }
 
 
 def main(argv=None):
     args = parse_args(_effective_argv(argv))
     recipes_mod = load_recipes()
+
+    # Pure introspection: no Blender environment required, exit 0.
+    if args.list_generators:
+        payload = {
+            "status": "ok",
+            "generators": [
+                {"generator": g,
+                 "param_count": len(recipes_mod.PARAM_SPECS.get(g, {})),
+                 "clips": list(recipes_mod.ANIMATION_CLIPS.get(g, ()))}
+                for g in recipes_mod.GENERATORS
+            ],
+            "presets": list(recipes_mod.PRESET_TABLE),
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+    if args.describe:
+        if args.describe not in recipes_mod.GENERATORS:
+            payload = {"status": "invalid_arguments",
+                       "error": f"unknown generator: {args.describe}",
+                       "generators": list(recipes_mod.GENERATORS), "results": []}
+            print(json.dumps(payload, indent=2))
+            return 1
+        payload = {"status": "ok", **describe_generator(recipes_mod, args.describe)}
+        print(json.dumps(payload, indent=2))
+        return 0
     env = detect_environment()
     started = time.time()
 

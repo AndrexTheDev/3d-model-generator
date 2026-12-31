@@ -99,6 +99,16 @@ jobs:
             exit 1
           fi
 
+      - name: Render thumbnail
+        run: |
+          set -euo pipefail
+          BLEND_FILE="$(ls out/*.blend | head -n 1)"
+          "$BLENDER_BIN" -b --factory-startup \
+            --python-exit-code 1 --python tools/render_preview.py -- \
+            --blend "$BLEND_FILE" --output out/thumbnail.jpg \
+            --frame 1 --angle three-quarter --samples 16 --size 480
+          ls -lh out/thumbnail.jpg
+
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
         with:

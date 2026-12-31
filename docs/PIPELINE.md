@@ -531,3 +531,60 @@ validation, publishing) already run anywhere Python 3.10+ does.
 - glTF 2.0 specification (Khronos).
 - GitHub docs: Pages limits; Actions `GITHUB_TOKEN` event behaviour;
   fine-grained PAT repository permissions.
+
+### 10.16 MPFB2 first run green (2026-12-31)
+
+The experimental photoreal pipeline now runs end-to-end in CI (run
+`53042626967`, all steps green: install → build → strict-validate →
+upload). Getting there took a chain of fixes, each verified locally
+with pip-`bpy` 5.0.1 before hitting CI again:
+
+- **Blender 5.0 extensions API:** install via
+  `bpy.ops.extensions.package_install_files(filepath=…, repo="user_default",
+  enable_on_install=True, overwrite=True)` (plural namespace; writes the
+  user prefs so later `--python` runs see the add-on). In a *fresh* process
+  the extension is not auto-imported under pip-`bpy`, so the builder calls
+  `bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")`
+  before importing the services.
+- **Setup script** (`tools/setup_mpfb.sh`): builds the extension zip
+  deterministically from the pinned MPFB2 archive (manifest at zip root),
+  absolutizes `BLENDER_BIN` before `cd`, installs with the operator +
+  `save_userpref()`, probes in a fresh process *without* `--factory-startup`,
+  and emits `::error::` log tails on failure.
+- **Export hygiene** (`tools/mpfb_build_human.py`): MPFB's
+  `create_character_copy` leaves both the working character and the export
+  copy (plus two rigs) in the scene, and the factory `Cube`/`Camera`/`Light`
+  would export too. The builder now deletes everything outside the export
+  hierarchy, then saves/exports exactly one skinned character (53 joints,
+  ~26.8k tris at the default base mesh). The meta tail reads the surviving
+  export armature only (the working-rig reference would be dangling).
+- **Validator fix** (`tools/validate_glb.py`): the skin check previously
+  required `JOINTS_0`/`WEIGHTS_0` on *every* primitive in the file, which
+  false-positives on static meshes. It now checks only the meshes that a
+  node actually skins with that skin (regression tests in
+  `tests/test_validate_glb.py`).
+
+Known gaps (unchanged): hair/clothes/eyes are skipped because the
+MakeHuman *system-assets* pack is not wired (`LocationService` has no
+env-var override; the skin material falls back to a procedural Principled
+material), there are no animation clips yet (rest pose only), and the
+characters/figures are nude by default — the photoreal workflow is a
+technology preview, not a product path. Next photoreal steps: wire the
+system-assets pack (hair/eyes/clothes), add idle/walk pose baking, and
+publish the result into the gallery with a thumbnail.
+
+### 10.17 Agent introspection flags (2026-12-31)
+
+`tools/agent_generate.py` gained two pure-data modes that need **no Blender
+environment** (they run anywhere plain Python runs, exit 0):
+
+- `--list-generators` → JSON overview: every generator with its param count
+  and animation clips, plus the preset list.
+- `--describe <generator>` → the full machine-readable parameter spec
+  (name, type, min/max or enum values, default) plus presets and clips.
+  Unknown generators return `{"status": "invalid_arguments", ...}` with exit 1.
+
+This lets headless AI agents discover the schema before generating, instead
+of scraping `blender/recipes.py` or the website JS. Covered by
+`tests/test_agent_generate.py` (`TestIntrospection`).
+
