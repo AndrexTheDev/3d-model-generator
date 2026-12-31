@@ -47,73 +47,130 @@ def clamp01(v):
     return max(0.0, min(1.0, float(v)))
 
 
-def _bake_idle_clip(armature_obj, fps=30):
-    """Key a subtle 2 s looping idle on the given armature.
+def _clip_pose(clip, t):
+    """Pose for a clip at time t (seconds).
 
-    Small world-space (armature-space) axis rotations are composed onto
-    each bone's rest orientation: breathing pitch on the spine/clavicles,
-    gentle head yaw/pitch drift and a slight arm sway. All components are
-    2 s-periodic, so frame 1 equals frame 2*fps+1 (clean loop). Bone names
-    are those of MPFB's built-in "game_engine" rig; missing bones are
-    skipped. Returns the action name ("idle").
+    Returns (rotations, locations): bone -> (yaw, pitch, roll) small
+    armature-space axis rotations in radians (yaw around +Z, pitch around
+    +X, roll around +Y), and bone -> pose-bone local location offset.
+    Bone names are those of MPFB's "game_engine" rig. The character faces
+    -Y, so a forward segment swing corresponds to a NEGATIVE pitch; the
+    walk spec below is written in absolute forward-swing angles and
+    converted to parent-relative pitch deltas (calf relative to thigh,
+    forearm relative to upper arm, ...), which is what pose bones key.
+    """
+    import math
+    rot = {}
+    loc = {}
+    if clip == "idle":
+        w = math.pi * t  # 2 s period
+
+        def s(phase=0.0):
+            return math.sin(w + phase)
+
+        rot = {
+            "spine_03": (0.0, 0.012 * s(), 0.0),        # chest breathing
+            "spine_02": (0.0, 0.008 * s(), 0.0),
+            "clavicle_l": (0.0, 0.006 * s(), 0.0),
+            "clavicle_r": (0.0, 0.006 * s(), 0.0),
+            "neck_01": (0.015 * s(0.7), 0.0, 0.0),
+            "head": (0.035 * s(0.7), 0.010 * s(1.3), 0.0),
+            "upperarm_l": (0.0, 0.015 * s(0.3), 0.0),
+            "upperarm_r": (0.0, 0.015 * s(0.3), 0.0),
+            "lowerarm_l": (0.0, 0.010 * s(0.8), 0.0),
+            "lowerarm_r": (0.0, 0.010 * s(0.8), 0.0),
+            "pelvis": (0.006 * s(), 0.0, 0.0),
+        }
+    elif clip == "walk":
+        p = 2.0 * math.pi * t  # 1 s period, two steps
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, ph in (("l", p), ("r", p + math.pi)):
+            thigh = 0.55 * math.sin(ph)                      # absolute, forward+
+            swing = max(0.0, math.sin(ph + 0.9))             # swing-through window
+            bend = 0.12 + 0.55 * swing ** 1.5                # knee flexion, backward+
+            calf_abs = thigh - bend
+            foot_abs = -0.08 + 0.10 * math.sin(ph + 2.0)     # near-flat, toe wiggle
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)            # relative to thigh
+            fwd(f"foot_{side}", foot_abs - calf_abs)         # relative to calf
+            arm = -0.38 * math.sin(ph)                       # counter-swing
+            elbow = 0.22 + 0.08 * math.sin(ph + 0.5)         # forearm forward+
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)                   # relative to upper arm
+            fwd(f"clavicle_{side}", 0.03 * math.sin(ph + math.pi))
+        rot["pelvis"] = (0.07 * math.sin(p), -0.02, 0.045 * math.sin(p))
+        loc["pelvis"] = (0.0, 0.012 * (0.5 + 0.5 * math.sin(2 * p + 0.6)) - 0.002, 0.0)
+        fwd("spine_02", 0.05 + 0.02 * math.sin(2 * p))
+        fwd("spine_03", 0.02 * math.sin(2 * p))              # relative extra lean osc
+        rot["neck_01"] = (-0.03 * math.sin(p), 0.04, 0.0)
+        rot["head"] = (-0.04 * math.sin(p), 0.03, 0.0)
+    return rot, loc
+
+
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0}
+
+
+def _bake_clip(armature_obj, clip="idle", fps=30):
+    """Key a looping clip ("idle"/"walk") on the given armature.
+
+    Rotations are composed as small armature-space axis deltas onto each
+    bone's rest orientation (R_local = R_rest^-1 . D . R_rest), so the
+    result does not depend on guessing bone-local axes. All motion is
+    periodic with the clip duration, so frame 1 equals the last frame
+    (clean loop). Returns the action name.
     """
     import math
     import bpy
     from mathutils import Quaternion
 
-    duration = 2.0
+    duration = _CLIP_DURATIONS[clip]
     last_frame = int(duration * fps) + 1
     pose_bones = armature_obj.pose.bones
 
-    # bone -> (yaw_amp, yaw_phase, pitch_amp, pitch_phase, roll_amp, roll_phase)
-    motion = {
-        "spine_03": (0.0, 0.0, 0.012, 0.0, 0.0, 0.0),   # chest breathing
-        "spine_02": (0.0, 0.0, 0.008, 0.0, 0.0, 0.0),
-        "clavicle_l": (0.0, 0.0, 0.006, 0.0, 0.0, 0.0),
-        "clavicle_r": (0.0, 0.0, 0.006, 0.0, 0.0, 0.0),
-        "neck_01": (0.015, 0.7, 0.0, 0.0, 0.0, 0.0),
-        "head": (0.035, 0.7, 0.010, 1.3, 0.0, 0.0),
-        "upperarm_l": (0.0, 0.0, 0.015, 0.3, 0.0, 0.0),
-        "upperarm_r": (0.0, 0.0, 0.015, 0.3, 0.0, 0.0),
-        "lowerarm_l": (0.0, 0.0, 0.010, 0.8, 0.0, 0.0),
-        "lowerarm_r": (0.0, 0.0, 0.010, 0.8, 0.0, 0.0),
-        "pelvis": (0.006, 0.0, 0.0, 0.0, 0.0, 0.0),
-    }
+    sample_rot, sample_loc = _clip_pose(clip, 0.0)
     targets = {}
-    for name, spec in motion.items():
+    for name in set(sample_rot) | set(sample_loc):
         pb = pose_bones.get(name)
         if pb is None:
             continue
-        pb.rotation_mode = "QUATERNION"
+        if name in sample_rot:
+            pb.rotation_mode = "QUATERNION"
         rest_inv = pb.bone.matrix_local.to_quaternion().inverted()
-        targets[name] = (pb, rest_inv, spec)
+        targets[name] = (pb, rest_inv)
     if not targets:
         raise RuntimeError("no known game_engine bones found on armature")
 
     bpy.context.scene.render.fps = fps
-    step = max(1, fps // 6)
+    step = max(1, fps // 6) if clip == "idle" else 2
     frames = list(range(1, last_frame + 1, step))
     if frames[-1] != last_frame:
         frames.append(last_frame)
     for frame in frames:
         t = (frame - 1) / float(fps)
-        for pb, rest_inv, (ya, yp, pa, pp, ra, rp) in targets.values():
-            w = 2.0 * math.pi * t / duration
-            dq = (Quaternion((0, 0, 1), ya * math.sin(w + yp))
-                  @ Quaternion((1, 0, 0), pa * math.sin(w + pp))
-                  @ Quaternion((0, 1, 0), ra * math.sin(w + rp)))
-            pb.rotation_quaternion = rest_inv @ dq @ rest_inv.inverted()
-            pb.keyframe_insert("rotation_quaternion", frame=frame)
+        rot, loc = _clip_pose(clip, t)
+        for name, (pb, rest_inv) in targets.items():
+            if name in rot:
+                yaw, pitch, roll = rot[name]
+                dq = (Quaternion((0, 0, 1), yaw)
+                      @ Quaternion((1, 0, 0), pitch)
+                      @ Quaternion((0, 1, 0), roll))
+                pb.rotation_quaternion = rest_inv @ dq @ rest_inv.inverted()
+                pb.keyframe_insert("rotation_quaternion", frame=frame)
+            if name in loc:
+                pb.location = loc[name]
+                pb.keyframe_insert("location", frame=frame)
 
-    action = bpy.data.actions.get("idle")
+    action = bpy.data.actions.get(clip)
     if action is None and armature_obj.animation_data:
         action = armature_obj.animation_data.action
     if action is not None:
-        action.name = "idle"
+        action.name = clip
         if armature_obj.animation_data:
             armature_obj.animation_data.action = action
-    return "idle"
-
+    return clip
 
 def main():
     parser = argparse.ArgumentParser(description="Build a human with MPFB2 from a recipe")
@@ -455,13 +512,15 @@ def main():
         except Exception:
             fps = 30
     export_armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
-    if export_armature is not None and clip == "idle":
+    baked_duration = 0.0
+    if export_armature is not None and clip in _CLIP_DURATIONS:
         try:
-            baked_clip = _bake_idle_clip(export_armature, fps=fps)
+            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps)
+            baked_duration = _CLIP_DURATIONS[clip]
             print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
         except Exception as exc:
-            print(f"MPFB: idle bake skipped ({exc})")
-    elif clip != "idle":
+            print(f"MPFB: clip bake skipped ({exc})")
+    elif clip not in _CLIP_DURATIONS:
         print(f"MPFB: clip {clip!r} not supported for MPFB rigs yet; exporting rest pose")
 
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
@@ -492,13 +551,13 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle clip baked procedurally; walk/run retargeting not wired yet (see PIPELINE §10.9/§10.19).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk clips baked procedurally; run/jump retargeting not wired yet (see PIPELINE §10.9/§10.19/§10.22).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
             "triangles": triangles,
             "bones": bones,
-            "animations": ([{"name": baked_clip, "duration_seconds": 2.0}]
+            "animations": ([{"name": baked_clip, "duration_seconds": baked_duration}]
                            if baked_clip else []),
             "draco": False,
         },

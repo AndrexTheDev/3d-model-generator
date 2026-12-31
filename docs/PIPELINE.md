@@ -670,3 +670,22 @@ gallery. The MPFB builder now downscales Blender images above
 `texture_max` (recipe param, default 1024 px, 0 disables) before
 saving/exporting, keeping the dressed human but trimming the payload.
 
+### 10.22 MPFB walk cycle baked (2026-12-31)
+
+The procedural clip baker now also produces a **walk** cycle: a 1 s
+in-place (treadmill) gait at 30 fps, two steps per loop. Legs swing from
+absolute forward/back angles (thigh ±0.55 rad); knees flex with a shaped
+swing-through curve (peak bend mid-swing, near-straight at contact);
+feet stay near-flat with toe-off; arms counter-swing against the
+same-side leg with a slight elbow bend; pelvis yaws/rolls a few degrees
+with a small vertical bob; spine keeps a slight forward lean while the
+head counter-stabilizes. Segment angles are keyed parent-relative
+(calf vs thigh, forearm vs upper arm), composed as armature-space deltas
+onto rest orientations like the idle (§10.19). Verified locally with
+side-view frame renders (heel strike / toe-off read correctly) and
+strict validation (`walk`, ~1.03 s).
+
+Known limits: in-place only (no root travel); the elegant suit's skirt
+clips at stride extremes — use pants outfits (casual) for walking;
+run/jump clips are not baked yet.
+
