@@ -92,7 +92,12 @@ jobs:
         run: |
           set -euo pipefail
           GLB_FILE="$(ls out/*.glb | head -n 1)"
-          python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
+          if ! python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json > validate.log 2>&1; then
+            MSG=$(tail -c 3000 out/validation.json | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+            echo "::error::GLB validation failed. Validator: ${MSG}"
+            cat out/validation.json
+            exit 1
+          fi
 
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
