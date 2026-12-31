@@ -94,6 +94,23 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "sword", "params": {"blade_style": "katana"}})
         self.assertEqual(r["params"]["blade_style"], "straight")
 
+    def test_beard_enum(self):
+        r = recipes.normalize_recipe({"generator": "character"})
+        self.assertEqual(r["params"]["beard"], "none")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"beard": "full"}})
+        self.assertEqual(r["params"]["beard"], "full")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"beard": "goatee"}})
+        self.assertEqual(r["params"]["beard"], "none")
+        self.assertNotIn("beard", recipes.PARAM_SPECS["robot"])
+
+    def test_creature_tail_style_enum(self):
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"tail_style": "club"}})
+        self.assertEqual(r["params"]["tail_style"], "club")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"tail_style": "long"}})
+        self.assertEqual(r["params"]["tail_style"], "long")
+        r = recipes.normalize_recipe({"generator": "creature", "params": {"tail_style": "bushy"}})
+        self.assertEqual(r["params"]["tail_style"], "long")
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

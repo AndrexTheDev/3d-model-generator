@@ -421,6 +421,18 @@ Coupe, Knight's Blade, Cherry Tree, Amethyst Cluster, Crusader Shield),
 each generated locally, strict-validated and thumbnailed with Cycles.
 Service-worker cache bumped to `modelforge-v3` for the updated JS.
 
+### 10.12 Creature tail styles + character beard
+
+Creature `tail_style`: `none` (hidden stub), `short` (45% length), `long`
+(default, unchanged), `club` (tube swells to a ball tip) and `spade` (flat
+wide blade tip) — drives bones, tube radii and tip mesh in Blender,
+mirrored in the preview. Character `beard`: `none`/`short`/`full` tapered
+loft hanging from the jaw in hair colour (mouth stays clear), previewed as
+a tapered cylinder; character-only by construction (robot uses its own
+builder). Verified with Blender renders (club/spade/full beard),
+strict-valid GLBs, and browser checks for param presence/absence per
+generator.
+
 ## 11. References
 
 - Blender glTF exporter documentation (apply modifiers, animation modes).

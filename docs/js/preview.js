@@ -542,6 +542,13 @@ function buildHumanoid(p, cfg, robot) {
         head.add(moh);
       }
     }
+    if (p.beard === "short" || p.beard === "full") {
+      const blen = H * (p.beard === "full" ? 0.14 : 0.075);
+      const beardM2 = mesh(new THREE.CylinderGeometry(hrx * 0.9, hrx * (p.beard === "full" ? 0.5 : 0.38), blen, seg), hairM, 0, hc - headRz * 0.55 - blen / 2 + headRz * 0.3, hry * 0.2);
+      beardM2.scale.z = 0.8;
+      beardM2.rotation.x = -0.1;
+      head.add(beardM2);
+    }
     if (outfit === "armor") {
       const helm = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.2), metalM, 0, hc + headRz * 0.08, hry * 0.05);
       helm.scale.set(hrx * 1.14, headRz * 1.14, hry * 1.14);
@@ -906,8 +913,12 @@ function buildCreature(p, cfg, seed) {
     const g = new THREE.Group();
     g.position.copy(i === 0 ? p0 : V(0, 0, -(S * 0.22)));
     parent.add(g);
-    const segLen = S * (0.18 + (p.tail_length ?? 0.6) * 0.16);
-    const m = mesh(capsule(S * (0.07 - i * 0.016), segLen, Math.max(seg - 6, 10)), i === 2 ? bellyM : furM, 0, segLen * 0.3, -segLen / 2);
+    const tailStyle = p.tail_style || "long";
+    const tailLenF = tailStyle === "none" ? 0.06 : tailStyle === "short" ? 0.45 : 1;
+    const segLen = S * (0.18 + (p.tail_length ?? 0.6) * 0.16) * tailLenF;
+    const clubF = tailStyle === "club" ? [1, 1.1, 2.1][i] : 1;
+    const m = mesh(capsule(S * (0.07 - i * 0.016) * clubF, segLen, Math.max(seg - 6, 10)), i === 2 ? bellyM : furM, 0, segLen * 0.3, -segLen / 2);
+    if (tailStyle === "spade" && i === 2) m.scale.set(1.8, 1, 0.45);
     m.rotation.x = Math.PI / 2 - 0.55;
     g.add(m);
     tailSegs.push(g);

@@ -436,6 +436,20 @@ def build_character_meshes(p, cfg, seed):
                         seg=max(radial // 2, 12), rings=10, noise_amp=0.06, seed=seed + 8)
         skinned(moh, ["head"], big=True)
 
+    # Beard: tapered loft hanging from the jaw (front is -Y).
+    beard_style = p.get("beard", "none")
+    if beard_style in ("short", "full"):
+        drop = hr_z * (1.05 if beard_style == "short" else 1.55)
+        beard_rings = []
+        for i in range(5):
+            tt = i / 4
+            z = head_cz - hr_z * 0.28 - drop * tt
+            rx = hr_x * (0.90 - (0.52 if beard_style == "short" else 0.42) * tt)
+            ry = hr_y * (0.68 - 0.38 * tt)
+            beard_rings.append(ellipse_ring(_v(0, -hr_y * 0.22, z), rx, ry, radial))
+        beard_obj = loft("Beard", beard_rings, hair_mat, cap_start=True, cap_end=True)
+        skinned(beard_obj, ["head", "neck"], big=True)
+
     # ------------------------------ Arms/legs ---------------------------- #
     for side, s in (("R", 1), ("L", -1)):
         shoulder = J[f"shoulder.{side}"]

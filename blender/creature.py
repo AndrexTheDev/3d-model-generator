@@ -50,6 +50,8 @@ def build(recipe, cfg):
     body_z = leg_len_total + body_r * 0.72
     neck_len = size * (0.22 + p["neck_length"] * 0.38)
     tail_len = size * (0.25 + p["tail_length"] * 0.85)
+    tail_style = p.get("tail_style", "long")
+    tail_len *= {"none": 0.06, "short": 0.45}.get(tail_style, 1.0)
 
     hips_p = _v(0, body_len * 0.22, body_z)
     chest_p = _v(0, -body_len * 0.26, body_z + body_r * 0.08)
@@ -320,10 +322,21 @@ def build(recipe, cfg):
                 sk(toe, [foot_name])
 
     # Tail (tapered tube over the tail bone points)
-    tail_radii = [size * 0.075, size * 0.062, size * 0.045, size * 0.020]
+    if tail_style == "club":
+        tail_radii = [size * 0.075, size * 0.068, size * 0.082, size * 0.105]
+        tip_radii = (size * 0.10, size * 0.10, size * 0.10)
+    elif tail_style == "spade":
+        tail_radii = [size * 0.075, size * 0.062, size * 0.048, size * 0.030]
+        tip_radii = (size * 0.090, size * 0.055, size * 0.018)  # flat wide blade (x-wide, z-thin)
+    elif tail_style == "none":
+        tail_radii = [size * 0.04, size * 0.03, size * 0.02, size * 0.01]
+        tip_radii = (size * 0.02,) * 3
+    else:
+        tail_radii = [size * 0.075, size * 0.062, size * 0.045, size * 0.020]
+        tip_radii = (size * 0.045,) * 3
     tail = tube_along_points("Tail", tail_pts, tail_radii, fur, seg=max(radial // 2, 10))
     sk(tail, ["hips", "tail.1", "tail.2", "tail.3"], big=True)
-    tail_tip = ellipsoid("TailTip", tail_pts[-1], (size * 0.045,) * 3, belly, seg=10, rings=8)
+    tail_tip = ellipsoid("TailTip", tail_pts[-1], tip_radii, belly, seg=10, rings=8)
     sk(tail_tip, ["tail.3"])
 
     # ------------------------------ Animation ----------------------------- #

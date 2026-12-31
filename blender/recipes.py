@@ -112,6 +112,7 @@ PARAM_SPECS = {
         ),
         "hair_color": _color("#2b211c"),
         "hair_length": _f(0.0, 1.0, 0.5),
+        "beard": _enum(("none", "short", "full"), "none"),
         "outfit": _enum(
             ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue", "mage"), "casual"
         ),
@@ -140,6 +141,7 @@ PARAM_SPECS = {
         "neck_length": _f(0.0, 1.0, 0.4),
         "head_size": _f(0.7, 1.5, 1.0),
         "leg_length": _f(0.0, 1.0, 0.5),
+        "tail_style": _enum(("none", "short", "long", "club", "spade"), "long"),
         "tail_length": _f(0.0, 1.0, 0.6),
         "horns": _enum(("none", "small", "large", "antlers"), "small"),
         "ears": _enum(("pointy", "floppy", "round", "none"), "pointy"),

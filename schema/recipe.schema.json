@@ -240,6 +240,15 @@
           "type": "boolean",
           "default": false,
           "description": "Walk/run clips translate the whole model forward (root motion) instead of walking in place."
+        },
+        "beard": {
+          "type": "string",
+          "enum": [
+            "none",
+            "short",
+            "full"
+          ],
+          "default": "none"
         }
       },
       "required": []
@@ -426,6 +435,17 @@
             "large"
           ],
           "default": "none"
+        },
+        "tail_style": {
+          "type": "string",
+          "enum": [
+            "none",
+            "short",
+            "long",
+            "club",
+            "spade"
+          ],
+          "default": "long"
         }
       },
       "required": []
