@@ -190,6 +190,31 @@ python3 -m unittest discover -s tests -v
 
 ---
 
+## Headless mode (scripts & AI agents)
+
+The whole pipeline also runs from the terminal with **no GPU, no browser
+and no GitHub Actions** — designed for AI agents in sandboxes. You need
+Python 3.10+ and Blender in headless form: either the CPU-only `bpy`
+wheel (`pip install bpy`) or a `blender` binary on your `PATH`.
+
+```bash
+# generate + validate + thumbnail in one command
+python3 tools/agent_generate.py --generator character --preset medium \
+    --set glasses=round --set beard=full --thumbnail --out-dir out/hero
+
+# recipe-only check (no Blender needed), machine-readable result
+python3 tools/agent_generate.py --dry-run --generator car --set bullbar=true
+
+# batch: 4 seeded random creatures, published to the gallery
+python3 tools/agent_generate.py --generator creature --preset medium \
+    --seed 100 --count 4 --random-params --publish
+```
+
+Progress goes to stderr; stdout is a single JSON object
+(`status`/`environment`/`results[]`), and exit codes are `0` ok,
+`1` generation/validation failure, `2` no Blender found. Full contract
+and design notes: `docs/PIPELINE.md` §10.15.
+
 ## Repository layout
 
 ```
@@ -209,11 +234,11 @@ blender/               Blender-side generators (pure bpy Python)
   humanoid.py          character generator + skeleton animation (shared with robot)
   robot.py  creature.py  car.py  props.py (sword/tree/rock)
   generate.py          headless entry point
-tools/                 validate_glb.py · publish_model.py · make_recipe.py · render_preview.py
+tools/                 validate_glb.py · publish_model.py · make_recipe.py · render_preview.py · agent_generate.py (headless CLI)
 schema/                recipe.schema.json (generated from recipes.py)
 examples/              ready-made recipes
 requests/              drop a recipe here (latest.json) to trigger a build by push
-tests/                 unit tests (recipes, GLB validator, publisher)
+tests/                 unit tests (recipes, GLB validator, publisher, schema/web sync, agent CLI)
 .github/workflows/     generate.yml · pages.yml · ci.yml
 ```
 
@@ -287,6 +312,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 - One-click multi-preset builds (Low+Medium+High in a single run).
 - Forward-moving walk/run variants with root motion; more creature types.
 - Optional in-CI preview renders via software rasterisation.
+- Headless CLI for scripts/AI agents (no GPU, no browser): `tools/agent_generate.py` — done (see *Headless mode* below).
 
 ## Contributing
 

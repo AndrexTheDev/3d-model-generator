@@ -27,6 +27,15 @@ jobs:
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
 
+      - name: Headless agent CLI smoke (dry run, no Blender needed)
+        run: |
+          set -euo pipefail
+          python3 tools/agent_generate.py --dry-run --generator shield --seed 5 \
+            --out-dir /tmp/agent-smoke > /tmp/agent-smoke.json
+          python3 -m json.tool /tmp/agent-smoke.json > /dev/null
+          grep -q '"status": "dry-run"' /tmp/agent-smoke.json
+          echo "agent CLI dry-run OK"
+
       - name: Check JavaScript syntax
         run: |
           set -euo pipefail

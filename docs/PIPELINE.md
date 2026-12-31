@@ -242,8 +242,13 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
 2. **Draco compression** — done (§10.7).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
 4. **Root-motion walk/run** variants — done (§10.6).
-6. **Winged creature + Rogue outfit** — done (§10.8).
-5. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
+5. **Winged creature + Rogue outfit** — done (§10.8).
+6. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
+7. **Headless agent mode** — done (§10.15): `tools/agent_generate.py` runs
+   the whole pipeline from the CLI without a GPU (pip-`bpy` wheel or a
+   `blender` binary), with a single-JSON stdout contract, exit codes,
+   `--dry-run` recipe validation and seeded batch/random generation aimed
+   at AI agents working in sandboxes.
 
 ## 10. Offline & local-first mode (added after review)
 
@@ -473,6 +478,50 @@ meta (was the output file name), so `publish_model.py` derives proper
 strict-valid Blender builds + renders (glasses front/close-up, shades,
 bull bar/roof box), browser tests (7/7 new, 25/25 + 4/4 regressions) and
 33 Python unit tests.
+
+
+### 10.15 Headless agent mode (no GPU, no browser, no Actions)
+
+Requirement: AI agents in GPU-less sandboxes must be able to drive the
+whole pipeline from a terminal. `tools/agent_generate.py` is the single
+entry point: recipe (flags, `--set`, `--params-json` or an existing
+`--recipe` file) → headless Blender build → strict GLB validation →
+optional Cycles thumbnail → optional gallery publish
+(`tools/publish_model.py`). Everything is CPU-only: generation is pure
+`bpy` geometry work (measured budgets in §5), thumbnails render Cycles at
+24 samples / 480 px.
+
+Blender is driven headlessly in whichever form exists: the `bpy` wheel
+importable by the current interpreter (generation is a subprocess of
+`blender/generate.py`, whose direct-script mode the wheel supports), or a
+`blender` binary on PATH (`--python` mode). Detection uses
+`importlib.util.find_spec` so the parent process never imports `bpy`.
+
+Agent contract:
+
+- Diagnostics go to **stderr**; **stdout carries exactly one JSON object**
+  (`status`, `environment`, `results[]` with per-item seed/files/validation/
+  triangles/duration).
+- Exit codes: `0` ok or dry run, `1` generation/validation failure,
+  `2` environment missing (with an install hint in the JSON).
+- `--dry-run` builds and writes the normalized recipe JSON without
+  Blender, so an agent in a plain-Python sandbox can validate a design
+  before spending build time; `--count N` + `--random-params` generates N
+  seeded variants (params drawn from the `recipes.py` spec ranges) in one
+  call — e.g. gallery sweeps.
+- The tool also works when launched as `blender --python
+  tools/agent_generate.py -- <args>` (everything after `--` is parsed).
+
+Verified end-to-end in a GPU-less sandbox with the pip `bpy` wheel: a
+2-item randomized creature batch with thumbnails finished in ~17 s
+(both strict-valid), and a publish run produced a correct
+`slug-sha8` gallery entry in a scratch repo. Unit tests
+(`tests/test_agent_generate.py`) cover the no-Blender paths (coercion,
+recipe building, dry-run JSON contract, exit-2 environment handling) so
+plain-Python CI exercises them; the CI checks job also smoke-runs
+`--dry-run`. The MPFB2 photoreal path (§10.10) is expected to ride on
+this CLI once its CI run works, and the bpy-free pieces (recipes,
+validation, publishing) already run anywhere Python 3.10+ does.
 
 ## 11. References
 
