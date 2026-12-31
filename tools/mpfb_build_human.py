@@ -47,6 +47,74 @@ def clamp01(v):
     return max(0.0, min(1.0, float(v)))
 
 
+def _bake_idle_clip(armature_obj, fps=30):
+    """Key a subtle 2 s looping idle on the given armature.
+
+    Small world-space (armature-space) axis rotations are composed onto
+    each bone's rest orientation: breathing pitch on the spine/clavicles,
+    gentle head yaw/pitch drift and a slight arm sway. All components are
+    2 s-periodic, so frame 1 equals frame 2*fps+1 (clean loop). Bone names
+    are those of MPFB's built-in "game_engine" rig; missing bones are
+    skipped. Returns the action name ("idle").
+    """
+    import math
+    import bpy
+    from mathutils import Quaternion
+
+    duration = 2.0
+    last_frame = int(duration * fps) + 1
+    pose_bones = armature_obj.pose.bones
+
+    # bone -> (yaw_amp, yaw_phase, pitch_amp, pitch_phase, roll_amp, roll_phase)
+    motion = {
+        "spine_03": (0.0, 0.0, 0.012, 0.0, 0.0, 0.0),   # chest breathing
+        "spine_02": (0.0, 0.0, 0.008, 0.0, 0.0, 0.0),
+        "clavicle_l": (0.0, 0.0, 0.006, 0.0, 0.0, 0.0),
+        "clavicle_r": (0.0, 0.0, 0.006, 0.0, 0.0, 0.0),
+        "neck_01": (0.015, 0.7, 0.0, 0.0, 0.0, 0.0),
+        "head": (0.035, 0.7, 0.010, 1.3, 0.0, 0.0),
+        "upperarm_l": (0.0, 0.0, 0.015, 0.3, 0.0, 0.0),
+        "upperarm_r": (0.0, 0.0, 0.015, 0.3, 0.0, 0.0),
+        "lowerarm_l": (0.0, 0.0, 0.010, 0.8, 0.0, 0.0),
+        "lowerarm_r": (0.0, 0.0, 0.010, 0.8, 0.0, 0.0),
+        "pelvis": (0.006, 0.0, 0.0, 0.0, 0.0, 0.0),
+    }
+    targets = {}
+    for name, spec in motion.items():
+        pb = pose_bones.get(name)
+        if pb is None:
+            continue
+        pb.rotation_mode = "QUATERNION"
+        rest_inv = pb.bone.matrix_local.to_quaternion().inverted()
+        targets[name] = (pb, rest_inv, spec)
+    if not targets:
+        raise RuntimeError("no known game_engine bones found on armature")
+
+    bpy.context.scene.render.fps = fps
+    step = max(1, fps // 6)
+    frames = list(range(1, last_frame + 1, step))
+    if frames[-1] != last_frame:
+        frames.append(last_frame)
+    for frame in frames:
+        t = (frame - 1) / float(fps)
+        for pb, rest_inv, (ya, yp, pa, pp, ra, rp) in targets.values():
+            w = 2.0 * math.pi * t / duration
+            dq = (Quaternion((0, 0, 1), ya * math.sin(w + yp))
+                  @ Quaternion((1, 0, 0), pa * math.sin(w + pp))
+                  @ Quaternion((0, 1, 0), ra * math.sin(w + rp)))
+            pb.rotation_quaternion = rest_inv @ dq @ rest_inv.inverted()
+            pb.keyframe_insert("rotation_quaternion", frame=frame)
+
+    action = bpy.data.actions.get("idle")
+    if action is None and armature_obj.animation_data:
+        action = armature_obj.animation_data.action
+    if action is not None:
+        action.name = "idle"
+        if armature_obj.animation_data:
+            armature_obj.animation_data.action = action
+    return "idle"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build a human with MPFB2 from a recipe")
     parser.add_argument("--recipe", required=True)
@@ -346,6 +414,36 @@ def main():
                     slots[i] = fallback_mat
         print(f"MPFB: material fallback assigned to {obj.name}")
 
+    # --- Idle clip -------------------------------------------------------- #
+    # Bake a subtle looping idle onto the surviving export armature. (The
+    # working rig was deleted by the cleanup above; only the export rig
+    # remains in the scene.)
+    baked_clip = None
+    clip = "idle"
+    anim_cfg = recipe.get("animation")
+    if isinstance(anim_cfg, dict):
+        clip = str(anim_cfg.get("clip", clip))
+    elif isinstance(anim_cfg, str) and anim_cfg:
+        clip = anim_cfg
+    param_clip = params.get("animation")
+    if isinstance(param_clip, str) and param_clip:
+        clip = param_clip
+    fps = 30
+    if isinstance(anim_cfg, dict):
+        try:
+            fps = int(anim_cfg.get("fps", 30))
+        except Exception:
+            fps = 30
+    export_armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    if export_armature is not None and clip == "idle":
+        try:
+            baked_clip = _bake_idle_clip(export_armature, fps=fps)
+            print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
+        except Exception as exc:
+            print(f"MPFB: idle bake skipped ({exc})")
+    elif clip != "idle":
+        print(f"MPFB: clip {clip!r} not supported for MPFB rigs yet; exporting rest pose")
+
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
     glb_path = os.path.join(args.output_dir, f"{args.file_name}.glb")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
@@ -369,13 +467,13 @@ def main():
         "seed": recipe.get("seed"),
         "triangles": triangles,
         "bones": bones,
-        "animations": [],
+        "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged rest-pose human from MPFB2; clip retargeting not wired yet (see PIPELINE §10.9).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle clip baked procedurally; walk/run retargeting not wired yet (see PIPELINE §10.9/§10.19).",
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2)
-    print(f"MPFB_BUILD_OK glb={glb_path} triangles={triangles} bones={len(bones)}")
+    print(f"MPFB_BUILD_OK glb={glb_path} triangles={triangles} bones={len(bones)} animations={[baked_clip] if baked_clip else []}")
 
 
 if __name__ == "__main__":

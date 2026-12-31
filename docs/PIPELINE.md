@@ -631,3 +631,22 @@ then end-to-end in CI with the real 267 MB zip (photoreal run
 as workflow annotations: skin `young_caucasian_female`, eyes `low-poly`,
 brows/lashes, hair `short01`, clothes `female_casualsuit01`).
 
+### 10.19 MPFB idle clip baked (2026-12-31)
+
+The photoreal human now ships with a baked **idle** animation instead of a
+pure rest pose. `tools/mpfb_build_human.py` keys a subtle 2 s looping idle
+(30 fps, frames 1–61) onto the surviving export armature after cleanup:
+breathing pitch on spine/clavicles, gentle head/neck yaw-pitch drift and a
+slight arm sway, all ≤ ~2° and 2 s-periodic for a clean loop. Rotations are
+composed as small armature-space axis deltas onto each bone's rest
+orientation (`R_local = R_rest⁻¹ · Δ · R_rest`), so the result does not
+depend on guessing the rig's bone-local axes. Bone names are those of
+MPFB's `game_engine` rig; unknown/missing bones are skipped.
+
+The clip is selected by the recipe (`animation.clip`, default `idle`;
+`animation.fps` honored). Other clips (`walk`, `run`, …) are not baked
+yet — gait synthesis for the MH rig is a separate roadmap item; requesting
+one logs a warning and exports the rest pose. Verified locally: strict
+validation reports `animations: [{name: idle, duration: ~2.03 s}]` with no
+warnings; the baked action is also present in the saved `.blend`.
+
