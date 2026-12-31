@@ -72,7 +72,11 @@ test -s "$EXT_ZIP"
 # (No --factory-startup: that would discard the enabled state.)
 EXT_ZIP="$EXT_ZIP" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
 import bpy, os
-bpy.ops.extension.package_install_files(filepath=os.environ['EXT_ZIP'], enable=True)
+fp = os.environ['EXT_ZIP']
+try:
+    bpy.ops.extensions.package_install_files(filepath=fp, repo='user_default', enable_on_install=True, overwrite=True)
+except Exception:
+    bpy.ops.extensions.package_install_files(filepath=fp, enable_on_install=True, overwrite=True)
 bpy.ops.wm.save_userpref()
 print('MPFB_INSTALL_OK')
 " > install.log 2>&1 || fail_with "MPFB2 install" install.log
