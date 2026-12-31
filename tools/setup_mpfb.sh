@@ -6,8 +6,14 @@
 # addon ("package does not name an extension"). The pip `bpy` module has
 # no extension operators at all, so this only works with the official
 # Blender binary — i.e. in GitHub Actions (see .github/workflows/photoreal.yml)
-# or a local Blender install. It is NOT verified by our local test suite;
-# failures are loud (set -euo pipefail + a probe import at the end).
+# or a local Blender install.
+#
+# Approach (hardened after the first CI run): package the extension by
+# hand (deterministic zip layout), install+enable via the Python
+# operator with preferences saved, then probe in a fresh Blender process
+# launched the same way the build step launches it (user preferences
+# loaded, so the enabled extension is imported at startup). Failures
+# print the captured log tail as a GitHub Actions ::error:: annotation.
 #
 # Usage:  BLENDER_BIN=/path/to/blender bash tools/setup_mpfb.sh
 # Optional env:
@@ -22,6 +28,14 @@ REPO="https://github.com/makehumancommunity/mpfb2"
 
 mkdir -p "$MPFB_WORK"
 cd "$MPFB_WORK"
+WORK_ABS="$PWD"
+
+fail_with() {  # $1 = label, $2 = log file
+  local msg
+  msg=$(tail -c 1200 "$2" | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+  echo "::error::${1} failed. Log tail: ${msg}"
+  exit 1
+}
 
 if [ ! -d mpfb2 ]; then
   echo "Downloading MPFB2 @ ${MPFB2_REF} ..."
@@ -32,36 +46,38 @@ if [ ! -d mpfb2 ]; then
   rm -rf mpfb2-src mpfb2.zip
 fi
 
-# Build the extension package with Blender's own tooling. The CLI form has
-# varied between Blender versions, so try the documented invocation first
-# and fall back to zipping the extension dir by hand (contents at zip root,
-# which is the layout `extension install` expects).
-EXT_ZIP="mpfb-extension.zip"
+# Package manually: extension contents at zip root (blender_manifest.toml
+# at the top), which is the layout the installer expects. The
+# `blender --command extension build` CLI form varies across versions,
+# so we do not rely on it.
+EXT_ZIP="$WORK_ABS/mpfb-extension.zip"
 rm -f "$EXT_ZIP"
-if ! (cd mpfb2/src/mpfb && "$BLENDER_BIN" --command extension build --output-file "$OLDPWD/$EXT_ZIP" 2>/dev/null) \
-   || [ ! -s "$EXT_ZIP" ]; then
-  echo "blender extension build unavailable in this form; packaging manually ..."
-  (cd mpfb2/src/mpfb && python3 -c "
-import zipfile, pathlib
-with zipfile.ZipFile('$OLDPWD/$EXT_ZIP', 'w', zipfile.ZIP_DEFLATED) as z:
-    for p in pathlib.Path('.').rglob('*'):
+MPFB_ZIP="$EXT_ZIP" python3 - <<'PYEOF'
+import os, pathlib, zipfile
+src = pathlib.Path("mpfb2/src/mpfb")
+with zipfile.ZipFile(os.environ["MPFB_ZIP"], "w", zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(src.rglob("*")):
         if p.is_file():
-            z.write(p, p.as_posix())
-")
-fi
+            z.write(p, p.relative_to(src).as_posix())
+print("extension zip written")
+PYEOF
 test -s "$EXT_ZIP"
 
-# Install + enable. `extension install` form also varies; try both the
-# --command form and a plain install-files run, then probe.
-if ! "$BLENDER_BIN" --command extension install --filepath "$PWD/$EXT_ZIP" --enable 2>/dev/null; then
-  "$BLENDER_BIN" -b --factory-startup --python-expr "
-import bpy
-bpy.ops.extension.package_install_files(filepath='$PWD/$EXT_ZIP', enable=True)
-" || true
-fi
+# Install + enable via the Python operator; save preferences so later
+# Blender invocations in this job load the extension at startup.
+# (No --factory-startup: that would discard the enabled state.)
+EXT_ZIP="$EXT_ZIP" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os
+bpy.ops.extension.package_install_files(filepath=os.environ['EXT_ZIP'], enable=True)
+bpy.ops.wm.save_userpref()
+print('MPFB_INSTALL_OK')
+" > install.log 2>&1 || fail_with "MPFB2 install" install.log
+grep -q MPFB_INSTALL_OK install.log || fail_with "MPFB2 install (marker missing)" install.log
 
-# Probe: the dynamic-import quirk from MPFB's script_samples must resolve.
-"$BLENDER_BIN" -b --factory-startup --python-expr "
+# Probe in a fresh process launched like the build step (user preferences
+# loaded -> enabled extension imported at startup). The build script
+# relies on this via its dynamic_import() suffix search.
+"$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
 import importlib, sys
 found = None
 for name in list(sys.modules):
@@ -70,5 +86,7 @@ for name in list(sys.modules):
         break
 assert found is not None and hasattr(found, 'HumanService'), 'MPFB2 HumanService not importable'
 print('MPFB_PROBE_OK', found.__name__)
-"
+" > probe.log 2>&1 || fail_with "MPFB2 probe" probe.log
+grep -q MPFB_PROBE_OK probe.log || fail_with "MPFB2 probe (marker missing)" probe.log
+
 echo "setup_mpfb: MPFB2 installed into $BLENDER_BIN"

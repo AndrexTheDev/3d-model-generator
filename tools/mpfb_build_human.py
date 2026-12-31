@@ -60,19 +60,37 @@ def main():
         recipe = json.load(fh)
     params = recipe.get("params", {})
 
-    try:
-        HumanService = dynamic_import("mpfb.services.humanservice", "HumanService")
-        TargetService = dynamic_import("mpfb.services.targetservice", "TargetService")
-        AssetService = dynamic_import("mpfb.services.assetservice", "AssetService")
-        HumanObjectProperties = dynamic_import(
-            "mpfb.entities.objectproperties", "HumanObjectProperties"
+    def load_services():
+        return (
+            dynamic_import("mpfb.services.humanservice", "HumanService"),
+            dynamic_import("mpfb.services.targetservice", "TargetService"),
+            dynamic_import("mpfb.services.assetservice", "AssetService"),
+            dynamic_import("mpfb.entities.objectproperties", "HumanObjectProperties"),
+            dynamic_import("mpfb.services.locationservice", "LocationService"),
         )
-        LocationService = dynamic_import("mpfb.services.locationservice", "LocationService")
+
+    try:
+        (HumanService, TargetService, AssetService,
+         HumanObjectProperties, LocationService) = load_services()
     except ValueError as exc:
-        raise SystemExit(
-            "MPFB2 is not installed/enabled in this Blender. "
-            "Run tools/setup_mpfb.sh first (see docs/PIPELINE.md §10.9)."
-        ) from exc
+        # The extension may be installed but not imported yet (e.g. Blender
+        # was launched with --factory-startup, which skips user-preference
+        # extensions). Import the package by name and retry once.
+        imported = False
+        for candidate in ("mpfb", "bl_ext.user_default.mpfb"):
+            try:
+                importlib.import_module(candidate)
+                imported = True
+                break
+            except Exception:
+                continue
+        if not imported:
+            raise SystemExit(
+                "MPFB2 is not installed/enabled in this Blender. "
+                "Run tools/setup_mpfb.sh first (see docs/PIPELINE.md §10.9)."
+            ) from exc
+        (HumanService, TargetService, AssetService,
+         HumanObjectProperties, LocationService) = load_services()
 
     os.makedirs(args.output_dir, exist_ok=True)
 

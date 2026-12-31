@@ -74,9 +74,11 @@ jobs:
         run: bash tools/setup_mpfb.sh
 
       - name: Build human with MPFB2
+        # No --factory-startup: MPFB2 was enabled into the user preferences
+        # by setup_mpfb.sh and must be imported at Blender startup.
         run: |
           set -euo pipefail
-          "$BLENDER_BIN" -b --factory-startup \
+          "$BLENDER_BIN" -b \
             --python-exit-code 1 --python tools/mpfb_build_human.py -- \
             --recipe recipe.json --output-dir out
           ls -lh out
