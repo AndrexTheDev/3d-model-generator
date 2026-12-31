@@ -100,13 +100,18 @@ jobs:
           for gen in character robot creature car sword tree rock shield; do
             python3 tools/make_recipe.py --generator "$gen" --preset low --name "Smoke $gen" --seed 3 --out "smoke-$gen.json"
             echo "BUILD $gen ..."
-            if ! "$BLENDER_BIN" -b --factory-startup --python blender/generate.py -- \
+            if ! "$BLENDER_BIN" -b --factory-startup --python-exit-code 1 --python blender/generate.py -- \
               --recipe "smoke-$gen.json" --output-dir "smoke-out/$gen" > "smoke-$gen.log" 2>&1; then
-              echo "::error::Blender build failed for $gen"
+              MSG=$(tail -12 "smoke-$gen.log" | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+              echo "::error::Blender build failed for ${gen}. Log tail: ${MSG}"
               tail -30 "smoke-$gen.log"
               exit 1
             fi
             grep -q "GENERATION_OK" "smoke-$gen.log"
-            python3 tools/validate_glb.py "smoke-out/$gen/model.glb" --strict > /dev/null
+            if ! python3 tools/validate_glb.py "smoke-out/$gen/model.glb" --strict > "smoke-$gen.validate.log" 2>&1; then
+              echo "::error::GLB validation failed for ${gen}"
+              cat "smoke-$gen.validate.log"
+              exit 1
+            fi
             echo "BUILD OK: $gen"
           done

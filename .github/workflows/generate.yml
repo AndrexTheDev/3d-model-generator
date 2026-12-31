@@ -162,7 +162,7 @@ jobs:
           BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
           test -n "$BLENDER_BIN"
           "$BLENDER_BIN" --background --factory-startup \
-            --python blender/generate.py -- \
+            --python-exit-code 1 --python blender/generate.py -- \
             --recipe "${{ steps.recipe.outputs.recipe }}" \
             --output-dir out
           ls -lh out
@@ -179,7 +179,7 @@ jobs:
           BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
           BLEND_FILE="$(ls out/*.blend | head -n 1)"
           "$BLENDER_BIN" --background --factory-startup \
-            --python tools/render_preview.py -- \
+            --python-exit-code 1 --python tools/render_preview.py -- \
             --blend "$BLEND_FILE" --output out/thumbnail.jpg \
             --frame 1 --angle three-quarter --samples 16 --size 480
           ls -lh out/thumbnail.jpg
