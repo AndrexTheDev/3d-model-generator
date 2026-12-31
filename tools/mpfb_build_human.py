@@ -52,7 +52,11 @@ def main():
     parser.add_argument("--recipe", required=True)
     parser.add_argument("--output-dir", default="out")
     parser.add_argument("--file-name", default="model")
-    args, _ = parser.parse_known_args()
+    # Blender passes its own arguments before "--"; strip them (same
+    # pattern as blender/generate.py) or argparse treats our options as
+    # positionals and exits with code 2.
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    args, _ = parser.parse_known_args(argv)
 
     import bpy
 
