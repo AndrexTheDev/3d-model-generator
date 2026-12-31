@@ -662,3 +662,11 @@ To make gallery entries complete, the MPFB meta now carries a `slug` and an
 Blender pipeline, so the published entry shows the same fields as
 procedural models. Verified locally against a scratch gallery root.
 
+### 10.21 Photoreal texture cap (2026-12-31)
+
+The first published photoreal GLB was 22.5 MB, of which 16.3 MB were the
+pack's embedded 2048px PNG textures — too heavy for the mobile-first
+gallery. The MPFB builder now downscales Blender images above
+`texture_max` (recipe param, default 1024 px, 0 disables) before
+saving/exporting, keeping the dressed human but trimming the payload.
+

@@ -414,6 +414,26 @@ def main():
                     slots[i] = fallback_mat
         print(f"MPFB: material fallback assigned to {obj.name}")
 
+    # --- Texture size cap ------------------------------------------------- #
+    # Pack textures are large PNGs; embedded verbatim they dominate the GLB
+    # (~16 MB of images observed). Downscale Blender images above the cap
+    # (recipe param texture_max, 0 disables) so exports stay light.
+    try:
+        tex_max = int(params.get("texture_max", 1024))
+    except Exception:
+        tex_max = 1024
+    if tex_max > 0:
+        for img in bpy.data.images:
+            try:
+                w, h = img.size
+                m = max(w, h)
+                if m > tex_max:
+                    s = tex_max / float(m)
+                    img.scale(max(1, int(w * s)), max(1, int(h * s)))
+                    print(f"MPFB: texture {img.name} {w}x{h} -> {img.size[0]}x{img.size[1]}")
+            except Exception as exc:
+                print(f"MPFB: texture scale skipped for {img.name} ({exc})")
+
     # --- Idle clip -------------------------------------------------------- #
     # Bake a subtle looping idle onto the surviving export armature. (The
     # working rig was deleted by the cleanup above; only the export rig
