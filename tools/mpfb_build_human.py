@@ -460,8 +460,11 @@ def main():
         if ob.type == "MESH":
             ob.data.calc_loop_triangles()
             triangles += len(ob.data.loop_triangles)
+    import re as _re
+    slug = _re.sub(r"[^a-z0-9]+", "-", str(recipe.get("name", "Photoreal Human")).lower()).strip("-") or "photoreal-human"
     meta = {
         "generator": "character-mpfb",
+        "slug": slug,
         "name": recipe.get("name", "MPFB Human"),
         "preset": recipe.get("preset", "photoreal"),
         "seed": recipe.get("seed"),
@@ -470,6 +473,15 @@ def main():
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
         "note": "Rigged human from MPFB2 (GameEngine rig). Idle clip baked procedurally; walk/run retargeting not wired yet (see PIPELINE §10.9/§10.19).",
+        # Mirror of the Blender pipeline's meta "output" block so that
+        # tools/publish_model.py builds a complete gallery entry.
+        "output": {
+            "triangles": triangles,
+            "bones": bones,
+            "animations": ([{"name": baked_clip, "duration_seconds": 2.0}]
+                           if baked_clip else []),
+            "draco": False,
+        },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2)

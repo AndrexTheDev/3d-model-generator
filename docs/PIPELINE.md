@@ -650,3 +650,15 @@ one logs a warning and exports the rest pose. Verified locally: strict
 validation reports `animations: [{name: idle, duration: ~2.03 s}]` with no
 warnings; the baked action is also present in the saved `.blend`.
 
+### 10.20 Photoreal gallery publishing (2026-12-31)
+
+The photoreal workflow gained an opt-in `publish_to_gallery` input. When
+set, it copies `recipe.json` next to the build outputs, runs
+`tools/publish_model.py` (the same publisher as `generate.yml`), and pushes
+a `chore(models): publish photoreal human <id>` commit to the dispatched
+branch (`contents: write` is now declared for this manual-only workflow).
+To make gallery entries complete, the MPFB meta now carries a `slug` and an
+`output` block (`triangles`, `bones`, `animations`, `draco`) mirroring the
+Blender pipeline, so the published entry shows the same fields as
+procedural models. Verified locally against a scratch gallery root.
+

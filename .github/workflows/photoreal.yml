@@ -29,13 +29,18 @@ on:
         description: "Optional full recipe JSON; overrides name/seed/height when set"
         required: false
         default: ""
+      publish_to_gallery:
+        description: "Publish the result into the website gallery (docs/models)"
+        type: boolean
+        required: false
+        default: false
       blender_version:
         description: "Blender version (linux-x64 portable build)"
         required: false
         default: "5.0.1"
 
 permissions:
-  contents: read
+  contents: write  # write is only exercised when publish_to_gallery is set
 
 jobs:
   build:
@@ -162,6 +167,25 @@ jobs:
             --blend "$BLEND_FILE" --output out/thumbnail.jpg \
             --frame 1 --angle three-quarter --samples 16 --size 480
           ls -lh out/thumbnail.jpg
+
+      - name: Publish to gallery
+        if: ${{ inputs.publish_to_gallery }}
+        run: |
+          set -euo pipefail
+          cp recipe.json out/model.recipe.json
+          python3 tools/publish_model.py --input-dir out --repo-root . | tee .build/publish.txt
+          MODEL_ID="$(grep -o 'id=[^ ]*' .build/publish.txt | cut -d= -f2)"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/models
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish."
+          else
+            git commit -m "chore(models): publish photoreal human ${MODEL_ID}"
+            # actions/checkout leaves a detached HEAD, so push explicitly.
+            git push origin "HEAD:${{ github.ref_name }}"
+            echo "published=${MODEL_ID}"
+          fi
 
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
