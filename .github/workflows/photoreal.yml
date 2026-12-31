@@ -4,19 +4,31 @@ name: Generate photoreal human (MPFB2, experimental)
 # our parametric generator. Deliberately separate from generate.yml so the
 # default pipeline stays asset-free and unaffected.
 #
-# STATUS: experimental and not yet exercised in CI (the pip `bpy` module used
-# locally cannot install Blender extensions). The first manual run is the
-# test — failures will be loud (setup_mpfb.sh probes the import). See
-# docs/PIPELINE.md §10.9 for the design and limitations (rest pose; our
-# animation clips are not retargeted to the GameEngine rig yet).
+# STATUS: first CI run GREEN (2026-12-31; install -> build -> strict
+# validate -> thumbnail -> artifact, run 53042795220). Still experimental:
+# rest pose only, hair/eyes/clothes need the MakeHuman system-assets pack
+# (not wired yet), and our animation clips are not retargeted to the
+# GameEngine rig. See docs/PIPELINE.md §10.9 (design) and §10.16 (first run).
 
 on:
   workflow_dispatch:
     inputs:
-      recipe_json:
-        description: "Recipe JSON (character generator fields are mapped to MPFB targets)"
+      name:
+        description: "Human display name"
         required: false
-        default: '{"name":"Photoreal Human","generator":"character","preset":"photoreal","seed":7,"params":{"height":1.75,"weight":0.5,"muscle":0.45,"skin_color":"#c68863","hair_style":"short","outfit":"casual"}}'
+        default: "Photoreal Human"
+      seed:
+        description: "Random seed"
+        required: false
+        default: "7"
+      height:
+        description: "Body height in meters (1.2-2.2)"
+        required: false
+        default: "1.75"
+      recipe_json:
+        description: "Optional full recipe JSON; overrides name/seed/height when set"
+        required: false
+        default: ""
       blender_version:
         description: "Blender version (linux-x64 portable build)"
         required: false
@@ -65,10 +77,38 @@ jobs:
       - name: Write recipe
         env:
           RECIPE_JSON: ${{ inputs.recipe_json }}
+          HUMAN_NAME: ${{ inputs.name }}
+          HUMAN_SEED: ${{ inputs.seed }}
+          HUMAN_HEIGHT: ${{ inputs.height }}
         run: |
           set -euo pipefail
-          printf '%s' "$RECIPE_JSON" > recipe.json
+          if [ -n "$RECIPE_JSON" ]; then
+            printf '%s' "$RECIPE_JSON" > recipe.json
+          else
+            python3 - <<'PYEOF'
+          import json, os
+          try:
+              seed = int(os.environ.get("HUMAN_SEED") or 7)
+          except ValueError:
+              seed = 7
+          try:
+              height = min(2.2, max(1.2, float(os.environ.get("HUMAN_HEIGHT") or 1.75)))
+          except ValueError:
+              height = 1.75
+          recipe = {
+              "name": os.environ.get("HUMAN_NAME") or "Photoreal Human",
+              "generator": "character", "preset": "photoreal", "seed": seed,
+              "params": {"height": height, "weight": 0.5, "muscle": 0.45,
+                         "skin_color": "#c68863", "hair_style": "short",
+                         "outfit": "casual"},
+          }
+          with open("recipe.json", "w", encoding="utf-8") as fh:
+              json.dump(recipe, fh, indent=2)
+          print("recipe.json written from workflow inputs:", recipe["name"], "seed", seed, "height", height)
+          PYEOF
+          fi
           python3 -m json.tool recipe.json > /dev/null
+          cat recipe.json
 
       - name: Install MPFB2 (pinned extension)
         run: bash tools/setup_mpfb.sh
