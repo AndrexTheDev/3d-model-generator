@@ -233,6 +233,20 @@ def main():
     except Exception as exc:
         print(f"MPFB: export-copy/bake skipped ({exc}); exporting the working character")
 
+    # Sanitize the export copy: drop proxy/helper meshes and any mesh that
+    # carries an Armature modifier but has no vertex groups. Those export
+    # as glTF skins whose primitives lack JOINTS_0/WEIGHTS_0 (invalid).
+    removed = []
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH" or obj == export_basemesh:
+            continue
+        arm_mods = [m for m in obj.modifiers if m.type == "ARMATURE"]
+        if "proxy" in obj.name.lower() or (arm_mods and len(obj.vertex_groups) == 0):
+            removed.append(obj.name)
+            bpy.data.objects.remove(obj, do_unlink=True)
+    if removed:
+        print(f"MPFB: removed export leftovers: {removed}")
+
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
     glb_path = os.path.join(args.output_dir, f"{args.file_name}.glb")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
