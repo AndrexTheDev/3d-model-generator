@@ -22,6 +22,10 @@
 set -euo pipefail
 
 BLENDER_BIN="${BLENDER_BIN:?Set BLENDER_BIN to the blender executable}"
+# Absolutize: the script cd's into the scratch dir, which would break a
+# relative BLENDER_BIN such as ".build/blender/blender" (exit 127).
+BLENDER_BIN="$(cd "$(dirname "$BLENDER_BIN")" && pwd)/$(basename "$BLENDER_BIN")"
+test -x "$BLENDER_BIN"
 MPFB2_REF="${MPFB2_REF:-894957c40086d0751655c05fd75554014d186503}"
 MPFB_WORK="${MPFB_WORK:-.build/mpfb}"
 REPO="https://github.com/makehumancommunity/mpfb2"

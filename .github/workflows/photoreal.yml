@@ -58,7 +58,7 @@ jobs:
       - name: Locate Blender binary
         run: |
           set -euo pipefail
-          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          BLENDER_BIN="$(pwd)/$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
           test -n "$BLENDER_BIN"
           echo "BLENDER_BIN=$BLENDER_BIN" >> "$GITHUB_ENV"
 
