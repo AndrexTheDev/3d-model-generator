@@ -139,10 +139,39 @@ def main():
     except Exception as exc:
         print(f"MPFB: detail targets skipped ({exc})")
 
+    # --- Exact height ----------------------------------------------------- #
+    # Bake the uniform height correction into the basemesh vertices BEFORE
+    # rigging and asset fitting. (Object-level scale on the human alone
+    # leaves rig/clothes/hair behind: observed hair displaced ~20 cm.)
+    from mathutils import Matrix, Vector
+    bpy.context.view_layer.update()
+    corners = [human.matrix_world @ Vector(c) for c in human.bound_box]
+    current_h = max(c.z for c in corners) - min(c.z for c in corners)
+    if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
+        s = height_m / current_h
+        human.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
+        bpy.context.view_layer.update()
+        print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
+
     # --- Skin ------------------------------------------------------------- #
     skin_hex = str(params.get("skin_color", "#c68863"))
+
+    def _skin_candidates(hexcol):
+        # Map the recipe's skin tone to the closest pack skin (.mhmat):
+        # young_<african|asian|caucasian>_<female|male>. Gender is blended
+        # (macro 0.5), so female variants are tried first.
+        try:
+            r, g, b = (int(hexcol[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+            lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        except Exception:
+            lum = 0.55
+        bucket = "african" if lum < 0.30 else ("asian" if lum < 0.48 else "caucasian")
+        return [f"young_{bucket}_female.mhmat", f"young_{bucket}_male.mhmat",
+                "young_caucasian_female.mhmat", "young_caucasian_male.mhmat",
+                "default.mhmat"]
+
     skin_applied = False
-    for skin_name in ("young_caucasian_female.mhmat", "young_male.mhmat", "default.mhmat"):
+    for skin_name in _skin_candidates(skin_hex):
         try:
             skin_path = AssetService.find_asset_absolute_path(skin_name, asset_subdir="skins")
         except Exception:
@@ -192,40 +221,47 @@ def main():
                 print(f"MPFB: {asset_type} {fname} failed ({exc})")
         print(f"MPFB: {asset_type} skipped (assets not found in {subdir}/)")
 
-    try_asset(["low-poly.mhclo"], "eyes", "Eyes")
+    try_asset(["low-poly.mhclo", "lowpoly.mhclo", "high-poly.mhclo"], "eyes", "Eyes")
+    try_asset(["eyebrow001.mhclo"], "eyebrows", "Eyebrows")
+    try_asset(["eyelashes01.mhclo"], "eyelashes", "Eyelashes")
     hair_style = str(params.get("hair_style", "short"))
+    # Filenames verified against the official CC0 system-assets pack
+    # (makehuman_system_assets_cc0.zip; see PIPELINE §10.18). The pack has
+    # no bun01/mohawk01/curly01, so those styles fall back to the closest
+    # available haircut.
     hair_map = {
         "short": ["short01.mhclo", "short02.mhclo"],
         "long": ["long01.mhclo"],
         "ponytail": ["ponytail01.mhclo"],
-        "bun": ["bun01.mhclo"],
-        "mohawk": ["mohawk01.mhclo"],
-        "curly": ["curly01.mhclo"],
+        "bob": ["bob01.mhclo", "bob02.mhclo"],
+        "braid": ["braid01.mhclo"],
+        "afro": ["afro01.mhclo"],
+        "bun": ["ponytail01.mhclo"],
+        "mohawk": ["short03.mhclo"],
+        "curly": ["afro01.mhclo", "bob02.mhclo"],
         "bald": [],
     }
     try_asset(hair_map.get(hair_style, []), "hair", "Hair")
+    # The CC0 pack ships gendered suits and shoes only (no robe, dress or
+    # armor). fancy/armor/dress/rogue/mage/scifi therefore fall back to the
+    # closest suit. Our human blends gender=0.5 over a female-based
+    # basemesh, so female variants are tried first.
+    _elegant = ["female_elegantsuit01.mhclo", "male_elegantsuit01.mhclo"]
     outfit_assets = {
-        "casual": ["casualsuit01.mhclo"],
-        "sport": ["sport01.mhclo"],
-        "formal": ["suit01.mhclo", "blazer01.mhclo"],
-        "fantasy": ["robe01.mhclo"],
-        "armor": ["armour01.mhclo", "armor01.mhclo"],
-        "dress": ["dress01.mhclo"],
-        "scifi": ["scifi01.mhclo"],
-        "rogue": ["robe01.mhclo", "cloak01.mhclo"],
-        "mage": ["robe01.mhclo"],
+        "casual": ["female_casualsuit01.mhclo", "male_casualsuit01.mhclo",
+                   "female_casualsuit02.mhclo", "male_casualsuit02.mhclo"],
+        "sport": ["female_sportsuit01.mhclo", "male_casualsuit02.mhclo"],
+        "formal": list(_elegant),
+        "work": ["male_worksuit01.mhclo", "female_casualsuit02.mhclo"],
+        "fantasy": list(_elegant),
+        "armor": list(_elegant),
+        "dress": list(_elegant),
+        "scifi": ["male_casualsuit03.mhclo", "female_casualsuit02.mhclo"],
+        "rogue": list(_elegant),
+        "mage": list(_elegant),
     }
     try_asset(outfit_assets.get(str(params.get("outfit", "casual")), []), "clothes", "Clothes")
 
-    # --- Exact height: scale the whole character to the recipe height ----- #
-    bpy.context.view_layer.update()
-    corners = [human.matrix_world @ __import__("mathutils").Vector(c) for c in human.bound_box]
-    current_h = max(c.z for c in corners) - min(c.z for c in corners)
-    if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
-        s = height_m / current_h
-        human.scale = (human.scale.x * s, human.scale.y * s, human.scale.z * s)
-        bpy.context.view_layer.update()
-        print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
 
     # --- Export ------------------------------------------------------------ #
     export_root = human
@@ -282,6 +318,33 @@ def main():
                 bpy.data.objects.remove(obj, do_unlink=True)
     if removed:
         print(f"MPFB: removed non-export objects: {removed}")
+
+    # Guarantee every exported mesh has a material on every slot: strict
+    # glTF validation requires a material per primitive, and MPFB's export
+    # copy can drop a slot (observed for the eyes mesh). Fill gaps with one
+    # shared neutral fallback instead of failing validation.
+    fallback_mat = None
+    for obj in bpy.data.objects:
+        if obj.type != "MESH":
+            continue
+        slots = obj.data.materials
+        needs = len(slots) == 0 or any(m is None for m in slots)
+        if not needs:
+            continue
+        if fallback_mat is None:
+            fallback_mat = bpy.data.materials.new("ModelForgeFallback")
+            fallback_mat.use_nodes = True
+            bsdf = fallback_mat.node_tree.nodes.get("Principled BSDF")
+            if bsdf:
+                bsdf.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.6
+        if len(slots) == 0:
+            slots.append(fallback_mat)
+        else:
+            for i, m in enumerate(slots):
+                if m is None:
+                    slots[i] = fallback_mat
+        print(f"MPFB: material fallback assigned to {obj.name}")
 
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
     glb_path = os.path.join(args.output_dir, f"{args.file_name}.glb")

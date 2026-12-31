@@ -51,6 +51,12 @@ jobs:
           path: .build/blender
           key: blender-${{ inputs.blender_version }}-linux-x64-v1
 
+      - name: Cache MPFB system assets (official CC0 zip, ~267 MB)
+        uses: actions/cache@v4
+        with:
+          path: .build/system-assets
+          key: mpfb-system-assets-cc0-v1
+
       - name: Download Blender (official portable build, checksum-verified)
         if: steps.cache-blender.outputs.cache-hit != 'true'
         env:
@@ -127,6 +133,14 @@ jobs:
             exit 1
           fi
           ls -lh out
+
+      - name: Report applied assets
+        # Surface which assets the build attached (visible in annotations
+        # even when logs cannot be fetched): skin/eyes/hair/clothes lines.
+        run: |
+          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin)" build.log \
+            | sed 's/%/%25/g' \
+            | while IFS= read -r line; do echo "::warning::${line}"; done || true
 
       - name: Validate GLB
         run: |

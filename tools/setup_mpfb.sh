@@ -97,4 +97,83 @@ print('MPFB_PROBE_OK', found.__name__)
 " > probe.log 2>&1 || fail_with "MPFB2 probe" probe.log
 grep -q MPFB_PROBE_OK probe.log || fail_with "MPFB2 probe (marker missing)" probe.log
 
+# --- System assets pack (official CC0 zip, ~267 MB) ----------------------- #
+# Hair/eyes/clothes/skins live in the MakeHuman system-assets pack, which
+# MPFB installs into its user-data directory (LocationService user data).
+# We use MPFB's own installer (AssetService.install_asset_pack_zip) and
+# probe the result, so a bad download/layout fails loudly here instead of
+# silently producing a nude mannequin in the build step.
+# Optional env:
+#   MPFB_SYSTEM_ASSETS_ZIP   use this local zip instead of downloading
+#   MPFB_SKIP_SYSTEM_ASSETS=1  skip entirely (build will warn per asset)
+ASSETS_MIRROR1="https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+ASSETS_MIRROR2="https://files1.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+ASSETS_DIR="$(cd "$WORK_ABS/.." && pwd)/system-assets"
+ASSETS_ZIP="$ASSETS_DIR/makehuman_system_assets_cc0.zip"
+ASSETS_ZIP_ABS=""
+mkdir -p "$ASSETS_DIR"
+
+if [ "${MPFB_SKIP_SYSTEM_ASSETS:-0}" = "1" ]; then
+  echo "::warning::MPFB_SKIP_SYSTEM_ASSETS=1 - skipping system assets (hair/clothes/eyes unavailable)"
+elif [ -n "${MPFB_SYSTEM_ASSETS_ZIP:-}" ]; then
+  ASSETS_ZIP_ABS="$(cd "$(dirname "$MPFB_SYSTEM_ASSETS_ZIP")" && pwd)/$(basename "$MPFB_SYSTEM_ASSETS_ZIP")"
+  if [ ! -f "$ASSETS_ZIP_ABS" ]; then
+    echo "::error::MPFB_SYSTEM_ASSETS_ZIP not found: $ASSETS_ZIP_ABS"
+    exit 1
+  fi
+  echo "Using local system assets zip: $ASSETS_ZIP_ABS"
+elif [ -s "$ASSETS_ZIP" ]; then
+  ASSETS_ZIP_ABS="$ASSETS_ZIP"
+  echo "Using cached system assets zip: $ASSETS_ZIP_ABS"
+else
+  echo "Downloading MakeHuman system assets (CC0, ~267 MB) ..."
+  if curl -fsSL --retry 3 --connect-timeout 30 -o "$ASSETS_ZIP.tmp" "$ASSETS_MIRROR1"; then
+    mv "$ASSETS_ZIP.tmp" "$ASSETS_ZIP"
+  else
+    echo "::warning::system assets mirror1 failed, trying mirror2 ..."
+    if ! curl -fsSL --retry 3 --connect-timeout 30 -o "$ASSETS_ZIP.tmp" "$ASSETS_MIRROR2"; then
+      echo "::error::MakeHuman system assets download failed (both mirrors)"
+      exit 1
+    fi
+    mv "$ASSETS_ZIP.tmp" "$ASSETS_ZIP"
+  fi
+  ASSETS_ZIP_ABS="$ASSETS_ZIP"
+  ls -lh "$ASSETS_ZIP_ABS"
+fi
+
+if [ "${MPFB_SKIP_SYSTEM_ASSETS:-0}" != "1" ]; then
+  ASSETS_ZIP_ABS="$ASSETS_ZIP_ABS" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os, importlib, sys
+zip_path = os.environ['ASSETS_ZIP_ABS']
+try:
+    bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
+except Exception:
+    pass
+mod = None
+for name in list(sys.modules):
+    if name.endswith('mpfb.services.assetservice'):
+        mod = importlib.import_module(name)
+        break
+if mod is None:
+    mod = importlib.import_module('bl_ext.user_default.mpfb.services.assetservice')
+AssetService = mod.AssetService
+loc = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.locationservice')
+LocationService = loc.LocationService
+target = LocationService.get_user_data()
+ok, err, fixed, details = AssetService.install_asset_pack_zip(zip_path, target, 'INSTALL')
+print('ASSETS_INSTALL', ok, err, fixed, details)
+print('ASSETS_TARGET', target)
+installed, modern = AssetService.check_if_modern_makehuman_system_assets_installed()
+print('ASSETS_PACK_CHECK', installed, modern)
+for frag, sub in [('low-poly.mhclo', 'eyes'), ('short01.mhclo', 'hair'),
+                  ('female_casualsuit01.mhclo', 'clothes'),
+                  ('young_caucasian_female.mhmat', 'skins')]:
+    print('ASSET_PROBE', frag, AssetService.find_asset_absolute_path(frag, asset_subdir=sub))
+print('ASSETS_INSTALL_OK')
+" > assets.log 2>&1 || fail_with "system assets install" assets.log
+  grep -q ASSETS_INSTALL_OK assets.log || fail_with "system assets install (marker missing)" assets.log
+  grep -E "ASSETS_INSTALL |ASSETS_PACK_CHECK|ASSET_PROBE" assets.log || true
+  echo "setup_mpfb: system assets installed"
+fi
+
 echo "setup_mpfb: MPFB2 installed into $BLENDER_BIN"

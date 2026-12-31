@@ -588,3 +588,44 @@ This lets headless AI agents discover the schema before generating, instead
 of scraping `blender/recipes.py` or the website JS. Covered by
 `tests/test_agent_generate.py` (`TestIntrospection`).
 
+### 10.18 MPFB system assets wired (2026-12-31)
+
+The photoreal pipeline now dresses the human from the official MakeHuman
+system-assets pack (CC0, ~267 MB):
+`https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip`
+(mirror: `files1.makehumancommunity.org`). `tools/setup_mpfb.sh` downloads
+it (cached in CI under `.build/system-assets`), installs it with MPFB's own
+`AssetService.install_asset_pack_zip(..., "INSTALL")` into the MPFB user-data
+directory, and probes for `low-poly` eyes, `short01` hair, a casual suit and
+a skin `.mhmat` — failures are loud (`::error::` + log tail).
+
+`tools/mpfb_build_human.py` mappings were re-verified against the pack's
+published asset list:
+
+- **Eyes** `low-poly`/`high-poly`, **eyebrows** `eyebrow001`, **eyelashes**
+  `eyelashes01` now attach in addition to hair/clothes.
+- **Hair:** short/long/ponytail/bob/braid/afro exist in the pack;
+  `bun`→ponytail, `mohawk`→short03, `curly`→afro approximate (no such
+  assets in the CC0 pack).
+- **Outfits:** the pack ships gendered suits (`male_/female_casualsuit*`,
+  `*_elegantsuit01`, `female_sportsuit01`, `male_worksuit01`) and shoes
+  only — no robe/dress/armor. `formal/fantasy/armor/dress/rogue/mage` fall
+  back to the elegant suit; female variants are tried first (our human
+  blends the gender macro at 0.5 over a female-based basemesh, which can
+  cause minor clipping with gendered cuts).
+- **Skin:** the recipe skin tone is bucketed by luminance to the closest
+  `young_<african|asian|caucasian>_<female|male>.mhmat`; the procedural
+  Principled fallback remains if no pack skin is found.
+
+Two robustness fixes came out of the local dress rehearsal (pip-`bpy` +
+a locally staged copy of the same asset names): the exact-height scale is
+now **baked into the basemesh vertices before rigging/fitting** (object
+scale left rig and clothes behind — hair sat ~20 cm too low), and a
+**material guard** fills empty material slots on exported meshes (MPFB's
+export copy can drop the eye material, which strict validation rejects).
+
+Verified locally: dressed build attaches skin/eyes/brows/lashes/hair/suit,
+exports one skin with 6 meshes, strict-valid; install via
+`install_asset_pack_zip` headless OK. First full CI run with the real zip
+pending at time of writing (see run history for `photoreal.yml`).
+
