@@ -624,8 +624,10 @@ scale left rig and clothes behind — hair sat ~20 cm too low), and a
 **material guard** fills empty material slots on exported meshes (MPFB's
 export copy can drop the eye material, which strict validation rejects).
 
-Verified locally: dressed build attaches skin/eyes/brows/lashes/hair/suit,
-exports one skin with 6 meshes, strict-valid; install via
-`install_asset_pack_zip` headless OK. First full CI run with the real zip
-pending at time of writing (see run history for `photoreal.yml`).
+Verified locally first (dressed build attaches skin/eyes/brows/lashes/
+hair/suit, one skin with 6 meshes, strict-valid; installer headless OK),
+then end-to-end in CI with the real 267 MB zip (photoreal run
+`53045060006`, all steps green; the applied-asset log lines are surfaced
+as workflow annotations: skin `young_caucasian_female`, eyes `low-poly`,
+brows/lashes, hair `short01`, clothes `female_casualsuit01`).
 
