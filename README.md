@@ -303,7 +303,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 - **Blender download fails** — the workflow verifies the official
   `download.blender.org` checksum; a changed/missing patch version fails
   loudly. Pick a released version in the workflow’s `blender_version` input
-  (default 4.5.0).
+  (default 5.0.1).
 
 ## Roadmap
 

@@ -75,14 +75,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/blender
-          key: blender-4.5.0-linux-x64-v1
+          key: blender-5.0.1-linux-x64-v1
 
       - name: Download Blender (official portable build, checksum-verified)
         if: steps.cache-blender.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          BLENDER_VERSION="4.5.0"
-          SERIES="4.5"
+          BLENDER_VERSION="5.0.1"
+          SERIES="${BLENDER_VERSION%.*}"
           BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
           mkdir -p .build
           curl -fsSL --retry 3 -o ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" "${BASE}.tar.xz"
@@ -99,8 +99,14 @@ jobs:
           test -n "$BLENDER_BIN"
           for gen in character robot creature car sword tree rock shield; do
             python3 tools/make_recipe.py --generator "$gen" --preset low --name "Smoke $gen" --seed 3 --out "smoke-$gen.json"
-            "$BLENDER_BIN" -b --factory-startup --python blender/generate.py -- \
-              --recipe "smoke-$gen.json" --output-dir "smoke-out/$gen"
+            echo "BUILD $gen ..."
+            if ! "$BLENDER_BIN" -b --factory-startup --python blender/generate.py -- \
+              --recipe "smoke-$gen.json" --output-dir "smoke-out/$gen" > "smoke-$gen.log" 2>&1; then
+              echo "::error::Blender build failed for $gen"
+              tail -30 "smoke-$gen.log"
+              exit 1
+            fi
+            grep -q "GENERATION_OK" "smoke-$gen.log"
             python3 tools/validate_glb.py "smoke-out/$gen/model.glb" --strict > /dev/null
             echo "BUILD OK: $gen"
           done

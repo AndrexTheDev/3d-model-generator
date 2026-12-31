@@ -147,7 +147,7 @@ never fire for bot commits).
    same normaliser/clamper the generator uses (out-of-range values are
    clamped, enums validated, seed forced into uint31).
 4. **Fetch Blender.** Official `download.blender.org` tarball for the pinned
-   version (default 4.5.0 LTS), verified against the official `.sha256`,
+   version (default 5.0.1), verified against the official `.sha256`,
    cached with `actions/cache` (key includes the version).
 5. **Generate.** `blender --background --factory-startup --python
    blender/generate.py`. Generators build geometry → materials/textures →
