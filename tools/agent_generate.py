@@ -249,6 +249,8 @@ def parse_args(argv):
     p.add_argument("--timeout", type=int, default=900, help="per-subprocess timeout seconds")
     p.add_argument("--list-generators", action="store_true",
                    help="print generator/preset/clip overview as JSON and exit (no Blender needed)")
+    p.add_argument("--doctor", action="store_true",
+                   help="print environment report (python, bpy, blender) as JSON and exit")
     p.add_argument("--describe", metavar="GENERATOR", default=None,
                    help="print one generator's full parameter spec as JSON and exit")
     return p.parse_args(argv)
@@ -278,6 +280,26 @@ def main(argv=None):
     recipes_mod = load_recipes()
 
     # Pure introspection: no Blender environment required, exit 0.
+    if args.doctor:
+        env = detect_environment()
+        import platform
+        bpy_version = None
+        if env["bpy"]:
+            try:
+                import bpy as _bpy  # noqa: F401  (probe only; generation runs in a subprocess)
+                bpy_version = ".".join(str(x) for x in _bpy.app.version)
+            except Exception:
+                bpy_version = "unknown"
+        payload = {
+            "status": "ok" if env["mode"] != "none" else "environment_missing",
+            "environment": env,
+            "python": platform.python_version(),
+            "bpy_version": bpy_version,
+            "repo_root": os.path.abspath(args.repo_root),
+            "hint": None if env["mode"] != "none" else ENV_HINT,
+        }
+        print(json.dumps(payload, indent=2))
+        return 0 if env["mode"] != "none" else 2
     if args.list_generators:
         payload = {
             "status": "ok",

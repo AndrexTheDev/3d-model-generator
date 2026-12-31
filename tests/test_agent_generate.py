@@ -160,6 +160,15 @@ class TestIntrospection(unittest.TestCase):
         self.assertIn("shades", glasses["values"])
         self.assertIn("run", payload["clips"])
 
+    def test_doctor_report(self):
+        with mock.patch.dict(agent.os.environ, {}, clear=False):
+            code, payload = run_main(["--doctor"])
+        self.assertIn(payload["status"], ("ok", "environment_missing"))
+        self.assertIn("mode", payload["environment"])
+        self.assertIn("python", payload)
+        # exit code mirrors readiness: 0 when Blender can be driven, else 2
+        self.assertEqual(code, 0 if payload["environment"]["mode"] != "none" else 2)
+
     def test_describe_unknown_generator(self):
         code, payload = run_main(["--describe", "spaceship"])
         self.assertEqual(code, 1)
