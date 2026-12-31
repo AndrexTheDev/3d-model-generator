@@ -1,0 +1,95 @@
+name: Generate photoreal human (MPFB2, experimental)
+
+# Manual-only, opt-in path: builds a human with MPFB2 (MakeHuman) instead of
+# our parametric generator. Deliberately separate from generate.yml so the
+# default pipeline stays asset-free and unaffected.
+#
+# STATUS: experimental and not yet exercised in CI (the pip `bpy` module used
+# locally cannot install Blender extensions). The first manual run is the
+# test — failures will be loud (setup_mpfb.sh probes the import). See
+# docs/PIPELINE.md §10.9 for the design and limitations (rest pose; our
+# animation clips are not retargeted to the GameEngine rig yet).
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipe_json:
+        description: "Recipe JSON (character generator fields are mapped to MPFB targets)"
+        required: false
+        default: '{"name":"Photoreal Human","generator":"character","preset":"photoreal","seed":7,"params":{"height":1.75,"weight":0.5,"muscle":0.45,"skin_color":"#c68863","hair_style":"short","outfit":"casual"}}'
+      blender_version:
+        description: "Blender version (linux-x64 portable build)"
+        required: false
+        default: "5.0.1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: .build/blender
+          key: blender-${{ inputs.blender_version }}-linux-x64-v1
+
+      - name: Download Blender (official portable build, checksum-verified)
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          BLENDER_VERSION: ${{ inputs.blender_version }}
+        run: |
+          set -euo pipefail
+          SERIES="${BLENDER_VERSION%.*}"
+          BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
+          mkdir -p .build
+          curl -fsSL --retry 3 -o ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" "${BASE}.tar.xz"
+          curl -fsSL --retry 3 -o .build/blender.sha256 "https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}.sha256"
+          (cd .build && grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" blender.sha256 | sha256sum -c -)
+          mkdir -p .build/blender
+          tar -xJf ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -C .build/blender --strip-components=1
+          .build/blender/blender --version | head -n 2
+
+      - name: Locate Blender binary
+        run: |
+          set -euo pipefail
+          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          test -n "$BLENDER_BIN"
+          echo "BLENDER_BIN=$BLENDER_BIN" >> "$GITHUB_ENV"
+
+      - name: Write recipe
+        env:
+          RECIPE_JSON: ${{ inputs.recipe_json }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RECIPE_JSON" > recipe.json
+          python3 -m json.tool recipe.json > /dev/null
+
+      - name: Install MPFB2 (pinned extension)
+        run: bash tools/setup_mpfb.sh
+
+      - name: Build human with MPFB2
+        run: |
+          set -euo pipefail
+          "$BLENDER_BIN" -b --factory-startup \
+            --python-exit-code 1 --python tools/mpfb_build_human.py -- \
+            --recipe recipe.json --output-dir out
+          ls -lh out
+
+      - name: Validate GLB
+        run: |
+          set -euo pipefail
+          GLB_FILE="$(ls out/*.glb | head -n 1)"
+          python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
+
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: photoreal-human
+          path: out/
+          retention-days: 14

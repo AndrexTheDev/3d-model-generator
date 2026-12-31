@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "name": "Cherry Tree",
+  "slug": "cherry-tree",
+  "generator": "tree",
+  "preset": "medium",
+  "seed": 13,
+  "draco": false,
+  "animation": {
+    "clip": "sway",
+    "fps": 30
+  },
+  "params": {
+    "height": 4.2,
+    "trunk_thickness": 1.0,
+    "branches": 5,
+    "foliage_density": 0.6,
+    "style": "cherry",
+    "leaf_color": "#4a7c3a",
+    "leaf_color_2": "#6fa653",
+    "animation": "sway"
+  }
+}

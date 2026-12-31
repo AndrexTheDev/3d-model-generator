@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "name": "Forest Stag",
+  "slug": "forest-stag",
+  "generator": "creature",
+  "preset": "medium",
+  "seed": 11,
+  "animation": {
+    "clip": "walk",
+    "fps": 30
+  },
+  "params": {
+    "size": 1.7,
+    "bulk": 0.5,
+    "neck_length": 0.4,
+    "head_size": 1.0,
+    "leg_length": 0.5,
+    "tail_length": 0.6,
+    "horns": "antlers",
+    "ears": "pointy",
+    "spikes": 0.0,
+    "fur_color": "#8a6b4a",
+    "belly_color": "#d9c7a7",
+    "animation": "walk"
+  }
+}

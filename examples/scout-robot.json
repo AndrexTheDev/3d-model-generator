@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "Scout Robot",
+  "slug": "scout-robot",
+  "generator": "robot",
+  "preset": "medium",
+  "seed": 7,
+  "animation": {
+    "clip": "wave",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.8,
+    "bulk": 0.5,
+    "head_style": "visor",
+    "antenna": 0.6,
+    "primary_color": "#8fa3b8",
+    "accent_color": "#ff8c42",
+    "glow_color": "#59d8ff",
+    "arm_tool": "claws",
+    "leg_style": "biped",
+    "animation": "wave"
+  }
+}

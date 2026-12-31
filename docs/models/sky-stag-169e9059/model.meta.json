@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "name": "Sky Stag",
+  "slug": "model",
+  "generator": "creature",
+  "preset": "medium",
+  "seed": 11,
+  "animation": {
+    "clip": "walk",
+    "fps": 30
+  },
+  "params": {
+    "size": 1.7,
+    "bulk": 0.5,
+    "neck_length": 0.4,
+    "head_size": 1.0,
+    "leg_length": 0.5,
+    "tail_length": 0.6,
+    "horns": "antlers",
+    "ears": "pointy",
+    "spikes": 0.0,
+    "fur_color": "#7a8ba0",
+    "belly_color": "#cfd8e3",
+    "wings": "large",
+    "root_motion": true,
+    "animation": "walk"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Sky Stag",
+    "slug": "sky-stag",
+    "generator": "creature",
+    "preset": "medium",
+    "seed": 11,
+    "draco": false,
+    "animation": {
+      "clip": "walk",
+      "fps": 30
+    },
+    "params": {
+      "size": 1.7,
+      "bulk": 0.5,
+      "neck_length": 0.4,
+      "head_size": 1.0,
+      "leg_length": 0.5,
+      "tail_length": 0.6,
+      "horns": "antlers",
+      "ears": "pointy",
+      "spikes": 0.0,
+      "fur_color": "#7a8ba0",
+      "belly_color": "#cfd8e3",
+      "wings": "large",
+      "root_motion": true,
+      "animation": "walk"
+    }
+  },
+  "output": {
+    "triangles": 27092,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "Antler.L",
+        "triangles": 672
+      },
+      {
+        "name": "Antler.R",
+        "triangles": 672
+      },
+      {
+        "name": "AntlerTine.L.0",
+        "triangles": 416
+      },
+      {
+        "name": "AntlerTine.L.1",
+        "triangles": 416
+      },
+      {
+        "name": "AntlerTine.R.0",
+        "triangles": 416
+      },
+      {
+        "name": "AntlerTine.R.1",
+        "triangles": 416
+      },
+      {
+        "name": "BellyPatch",
+        "triangles": 912
+      },
+      {
+        "name": "Body",
+        "triangles": 1040
+      },
+      {
+        "name": "Ear.L",
+        "triangles": 520
+      },
+      {
+        "name": "Ear.R",
+        "triangles": 520
+      },
+      {
+        "name": "Eye.L",
+        "triangles": 168
+      },
+      {
+        "name": "Eye.R",
+        "triangles": 168
+      },
+      {
+        "name": "Head",
+        "triangles": 2320
+      },
+      {
+        "name": "LegLower.back.L",
+        "triangles": 728
+      },
+      {
+        "name": "LegLower.back.R",
+        "triangles": 728
+      },
+      {
+        "name": "LegLower.front.L",
+        "triangles": 728
+      },
+      {
+        "name": "LegLower.front.R",
+        "triangles": 728
+      },
+      {
+        "name": "LegUpper.back.L",
+        "triangles": 728
+      },
+      {
+        "name": "LegUpper.back.R",
+        "triangles": 728
+      },
+      {
+        "name": "LegUpper.front.L",
+        "triangles": 728
+      },
+      {
+        "name": "LegUpper.front.R",
+        "triangles": 728
+      },
+      {
+        "name": "Neck",
+        "triangles": 1040
+      },
+      {
+        "name": "Nose",
+        "triangles": 720
+      },
+      {
+        "name": "Paw.back.L",
+        "triangles": 720
+      },
+      {
+        "name": "Paw.back.R",
+        "triangles": 720
+      },
+      {
+        "name": "Paw.front.L",
+        "triangles": 720
+      },
+      {
+        "name": "Paw.front.R",
+        "triangles": 720
+      },
+      {
+        "name": "Rump",
+        "triangles": 912
+      },
+      {
+        "name": "Snout",
+        "triangles": 600
+      },
+      {
+        "name": "Tail",
+        "triangles": 840
+      },
+      {
+        "name": "tail.3_wing_L",
+        "triangles": 14
+      },
+      {
+        "name": "tail.3_wing_R",
+        "triangles": 14
+      },
+      {
+        "name": "TailTip",
+        "triangles": 600
+      },
+      {
+        "name": "Toe.back.L.0",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.back.L.1",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.back.L.2",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.back.R.0",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.back.R.1",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.back.R.2",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.L.0",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.L.1",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.L.2",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.R.0",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.R.1",
+        "triangles": 416
+      },
+      {
+        "name": "Toe.front.R.2",
+        "triangles": 416
+      }
+    ],
+    "mesh_count": 45,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "leg_front_upper.R",
+      "leg_front_lower.R",
+      "foot_front.R",
+      "leg_front_upper.L",
+      "leg_front_lower.L",
+      "foot_front.L",
+      "wing.R",
+      "wing.L",
+      "leg_back_upper.R",
+      "leg_back_lower.R",
+      "foot_back.R",
+      "leg_back_upper.L",
+      "leg_back_lower.L",
+      "foot_back.L",
+      "tail.1",
+      "tail.2",
+      "tail.3"
+    ],
+    "animations": [
+      "walk"
+    ],
+    "clip": "walk",
+    "frames": 61,
+    "fps": 30,
+    "duration_seconds": 2.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

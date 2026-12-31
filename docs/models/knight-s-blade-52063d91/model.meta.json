@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "name": "Knight's Blade",
+  "slug": "model",
+  "generator": "sword",
+  "preset": "medium",
+  "seed": 9,
+  "animation": {
+    "clip": "spin",
+    "fps": 30
+  },
+  "params": {
+    "blade_length": 1.1,
+    "blade_width": 0.07,
+    "curve": 0.1,
+    "blade_style": "straight",
+    "guard_style": "gem",
+    "grip_color": "#5a3a22",
+    "blade_color": "#c9ced6",
+    "gem_color": "#e03a4e",
+    "animation": "spin"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Knight's Blade",
+    "slug": "knight-s-blade",
+    "generator": "sword",
+    "preset": "medium",
+    "seed": 9,
+    "draco": false,
+    "animation": {
+      "clip": "spin",
+      "fps": 30
+    },
+    "params": {
+      "blade_length": 1.1,
+      "blade_width": 0.07,
+      "curve": 0.1,
+      "blade_style": "straight",
+      "guard_style": "gem",
+      "grip_color": "#5a3a22",
+      "blade_color": "#c9ced6",
+      "gem_color": "#e03a4e",
+      "animation": "spin"
+    }
+  },
+  "output": {
+    "triangles": 2672,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "Blade",
+        "triangles": 304
+      },
+      {
+        "name": "Grip",
+        "triangles": 120
+      },
+      {
+        "name": "GripWrap.0",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.1",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.2",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.3",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.4",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.5",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.6",
+        "triangles": 192
+      },
+      {
+        "name": "GripWrap.7",
+        "triangles": 192
+      },
+      {
+        "name": "Guard",
+        "triangles": 108
+      },
+      {
+        "name": "GuardGem",
+        "triangles": 252
+      },
+      {
+        "name": "Pommel",
+        "triangles": 352
+      }
+    ],
+    "mesh_count": 13,
+    "bones": [],
+    "animations": [
+      "spin"
+    ],
+    "clip": "spin",
+    "frames": 151,
+    "fps": 30,
+    "duration_seconds": 5.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

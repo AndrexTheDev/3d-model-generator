@@ -1,0 +1,533 @@
+# Pipeline research & design decisions
+
+This document records how the pipeline was chosen: which free components were
+evaluated, what was rejected and why, and the measured budgets behind the
+quality presets. It is the “why” companion to the [README](../README.md).
+
+## 1. Requirements distilled
+
+1. **Zero recurring cost.** Everything must run on free tiers forever:
+   GitHub Pages (static hosting) + GitHub Actions (CI) + open-source tools.
+2. **Phone-first.** The designer may only have a phone. The phone can never
+   run Blender (no mobile Blender exists), so *all* heavy work is delegated
+   to CI and the phone only produces a small recipe + views the result.
+3. **Characters first**, but vehicles/props/vegetation with the same system.
+4. **Animation included**, redistributable, no external mocap dependency.
+5. **Deterministic & reproducible**: same recipe ⇒ same model, offline,
+   with pinned tool versions. No runtime downloads of unpinned asset packs.
+6. **Glossy glTF (GLB) output**: the one format every engine/viewer reads,
+   with embedded PBR textures and skeletal animation.
+
+## 2. Component evaluation
+
+### 2.1 Modelling core — Blender (chosen)
+
+Blender is the only free tool that combines a stable Python API, headless
+batch mode (`blender --background --factory-startup --python …`), a built-in
+Khronos glTF exporter, subdivision/bevel/animation, and ~380 MB portable
+Linux tarballs that run on a bare GitHub runner. CPU-only background mode is
+exactly what a 2-core free runner offers.
+
+Rejected alternatives:
+
+| Option | Why not |
+|---|---|
+| three.js-only procedural modelling in the browser | Fast preview, but weak topology control, no real subdivision/bevel/weight painting, models would be preview-quality. (Used in this project *as the preview*, not the builder.) |
+| Godot/Unity editor-side generation | Ties assets to one engine; still needs a modeller underneath. |
+| Paid generators (Meshy, Tripo, CSM, …) | Per-point API fees violate “everything free”; outputs are opaque and hard to re-parameterise. |
+| Hosted “avatar creator” services | Accounts/API keys, service shutdowns (several already happened), no animation rig control. |
+
+### 2.2 Characters — custom parametric humanoid (chosen), MPFB2 (future)
+
+**MPFB 2 / MakeHuman** was evaluated seriously: it is a free parametric human
+generator for Blender (code GPLv3, core assets CC0), with age/weight/muscle
+sliders, Rigify/game-engine rigs and a real asset library (skins, hair,
+clothes). For photoreal-ish humans it is clearly stronger than a from-scratch
+builder.
+
+It was **not** made the default backend because:
+
+- The useful asset packs (skins, eyes, clothes, hair) are *separate downloads*
+  with their own URLs/versions; pinning + caching them in CI adds a fragile
+  supply chain and ~hundreds of MB per cold build.
+- Its in-Blender API optimises for interactive use; driving it fully
+  headless (asset loading, material choices, rig selection per recipe) is a
+  project of its own.
+- Our own generator must exist anyway for robots (same skeleton/animation
+  core), creatures, cars and props, so the marginal cost of a parametric
+  humanoid built on shared utilities is low, fully deterministic, and has
+  zero external assets.
+
+**Decision:** ship the built-in humanoid now; design the recipe interface so
+an MPFB2 backend can be added later behind `generator: character` v2 without
+changing the website or workflows (see §9).
+
+**Mixamo** animations were rejected: they require an Adobe account, are
+licensed for in-engine use but not for redistribution as standalone assets,
+and would make every build depend on scraped files. All clips here are
+keyframed procedurally from sine cycles (walk/run/wave/jump/dance/…), which
+is licence-clean, tiny, and parameterisable (speed/strength follow the rig).
+
+### 2.3 Format — binary glTF (chosen)
+
+FBX is Autodesk-controlled, OBJ carries no skinning/animation/materials;
+glTF 2.0 is open, carries skins + animation clips + PBR textures in one
+`.glb`, and exports natively from Blender. The built-in exporter (with
+“Apply Modifiers”) is used with `export_animation_mode=ACTIONS` so the clip
+you selected is the clip in the file.
+
+### 2.4 Textures — generated PBR images (chosen)
+
+Blender procedural shader graphs (Noise/Voronoi) **do not export to glTF** —
+they silently become flat colour. The pipeline therefore generates packed
+image textures (albedo always; roughness + tangent-space normal maps on
+Medium+) procedurally in numpy at build time:
+
+- skin: low-frequency blotches + freckle speckle over the base tone;
+- fabric/leather: woven sine pattern + noise;
+- metal: anisotropic streak noise; rock/bark/leaf: fractal value noise.
+
+Images are created through `bpy.data.images`, packed into the `.blend`, and
+embedded in the GLB. Pitfall found during development: in Blender 5.0,
+setting `colorspace_settings.name = "Non-Color"` **after** writing pixels
+re-converts and zeroes the buffer (black normal maps on Medium+). The
+colorspace is now set *before* `foreach_set`.
+
+### 2.5 Skinning — analytic weights (chosen)
+
+Auto-weights (`bpy.ops.object.parent_set(type='ARMATURE_AUTO')`) are
+non-deterministic across topology tweaks and need heat/voxel helpers.
+Instead, weights are computed from distance-to-bone-segment falloffs
+(Gaussian, top-4 influences, normalised) — deterministic, fast, and identical
+in CI and locally.
+
+Two weight regimes emerged from render testing:
+
+- **Blended** (distance falloff) for continuous volumes that span joints:
+  torso, head/neck, pelvis, creature body, tails, and **cloth tubes that
+  pass through a joint** (trousers/sleeves as one tube hip→knee→ankle).
+- **Sole-bone** for discrete limb segments (thigh, shin, forearm…): bone
+  origins sit exactly at the joints, so a segment welded 100 % to its own
+  bone stays attached when bent, and a joint sphere (blended 50/50) hides
+  the seam. Mixing blended weights into separate capped shells caused the
+  classic “shell stayed behind while the limb swung” artefact.
+
+### 2.6 Rendering in CI — none (chosen)
+
+Free runners have no GPU; EEVEE needs a GL context. Rendering previews in CI
+would be slow/fragile for zero asset benefit. Instead CI *structurally
+validates* the GLB (container, accessors, skins, JOINTS/WEIGHTS, animation
+durations, material assignment) and the website’s three.js viewer is the
+visual check. Locally, `tools/render_preview.py` renders Cycles-on-CPU stills
+for QA (this is how the generators were visually debugged).
+
+### 2.7 Triggering builds from a static site
+
+GitHub Pages is static-only, so three options exist:
+
+| Option | Verdict |
+|---|---|
+| **Fine-grained PAT in the browser** → `workflow_dispatch` | **Chosen (one-tap).** Token scoped to this repo only (`Actions: RW`, `Contents: RW`), stored in `localStorage`, sent only to `api.github.com`. Standard practice for static-site CI buttons. |
+| **Push a recipe file** (`requests/*.json`) | **Chosen (fallback).** Zero credentials; the user uploads via GitHub’s web UI. Slightly more clicks. |
+| `repository_dispatch` / GitHub App / external service | Still needs a token or a paid/hosted middleman; rejected. |
+
+Publishing back to the site: the workflow commits `docs/models/…` with the
+built-in `GITHUB_TOKEN` and then runs the Pages deploy **in the same
+workflow run** — necessary because events created by `GITHUB_TOKEN` do not
+trigger new workflow runs (so a separate `pages.yml` push trigger would
+never fire for bot commits).
+
+## 3. Pipeline stages
+
+1. **Design (browser).** Sliders → recipe JSON (single source of truth:
+   `blender/recipes.py` ≙ `docs/js/params.js` ≙ `schema/recipe.schema.json`).
+2. **Dispatch.** Token → `workflow_dispatch` with `params_json`, or push of
+   `requests/*.json`, or manual Actions run with typed inputs.
+3. **Resolve recipe.** `tools/make_recipe.py` merges inputs and runs the
+   same normaliser/clamper the generator uses (out-of-range values are
+   clamped, enums validated, seed forced into uint31).
+4. **Fetch Blender.** Official `download.blender.org` tarball for the pinned
+   version (default 5.0.1), verified against the official `.sha256`,
+   cached with `actions/cache` (key includes the version).
+5. **Generate.** `blender --background --factory-startup --python
+   blender/generate.py`. Generators build geometry → materials/textures →
+   armature → weights → modifiers (Subdivision/Bevel stay live in the
+   `.blend`; the exporter applies them) → procedural keyframes.
+6. **Validate.** `tools/validate_glb.py` (stdlib-only): GLB magic/version/
+   chunk lengths, non-empty bounded POSITION accessors, indexed TRIANGLES
+   with materials, skins with joints + JOINTS_0/WEIGHTS_0, animation
+   durations. `--strict` fails the build on any error.
+7. **Archive.** `character.glb`, `character.blend`, `*.meta.json` (counts,
+   bones, sha256), `*.recipe.json`, `validation.json` as a workflow artifact
+   (30 days).
+8. **Publish + deploy.** `tools/publish_model.py` copies GLB/meta/recipe to
+   `docs/models/<slug>-<sha8>/`, upserts `docs/models/index.json`
+   (idempotent by content hash), commits, and the `deploy-pages` job
+   publishes `docs/` — now including your model in the gallery.
+
+## 4. Quality system
+
+Presets scale four coupled knobs (see README table):
+
+- **Subdivision level** — the dominant cost. Level 2 quadruples level 1.
+  Measured: character Medium at subdiv-2/radial-20 produced 172k tris;
+  subdiv-1/radial-20 produces ~45k — so Medium is subdiv-1, High/Ultra are
+  subdiv-2 with honest budgets (≤400k/≤700k).
+- **Radial segments** — loft/limb ring resolution.
+- **Texture size** — 512/1024/2048 px generated PBR maps.
+- **Detail factor** — optional geometry: fingers, pupils/highlights,
+  wheel spokes, hair strands, extra crystals, garment extras.
+
+Two geometry lessons from render QA:
+
+- **Support rings**: a 2-ring cone collapses to a point under Subdivision.
+  Limbs are therefore 6-ring lofts with a bulge profile, and
+  `tube_along_points` densifies sparse control points (≥3 rings/segment).
+- **Shell clearance**: clothing shells must clear the *bulged* skin radius
+  along their whole length (linear-taper shells vs bulged limbs), and must
+  start/end collinearly past joints or as continuous tubes through joints
+  (§2.5). The hip band garment covers trouser tops and the pelvis junction.
+
+## 5. Measured budgets (reference machine: 4-core, Blender 5.0.1, `bpy` wheel)
+
+| Build | Triangles | GLB size | Generate time |
+|---|---|---|---|
+| Character Low (casual, walk) | ~31k | ~2 MB | ~5 s |
+| Character Medium (fantasy, wave) | ~45k | ~4.4 MB | ~11 s |
+| Robot Low (idle) | ~6k | <1 MB | ~3 s |
+| Creature Low (idle) | ~15k | ~1–2 MB | ~4 s |
+| Car Low (idle) | ~4k | <1 MB | ~3 s |
+
+On a free 2-core GitHub runner, add Blender download (cached after first
+run) and expect roughly 2–5 minutes per build. Ultra characters are the
+worst case (700k tris, tens of MB, several minutes) — by design you opt in.
+
+## 6. Cost analysis (all $0)
+
+- **GitHub Actions**: standard Linux runners are free for public repos.
+  Cache keeps the ~380 MB Blender tarball warm (evicted after 7 idle days).
+- **GitHub Pages**: published site ≤ 1 GB, soft bandwidth 100 GB/month —
+  ample for recipes + a gallery of GLBs; keep Ultra models occasional.
+- **Blender**: GPL, downloaded from `download.blender.org`, checksum-pinned
+  per version in the workflow (verified against the official `.sha256`).
+- **three.js**: MIT, loaded from CDN at runtime. No build step, no npm
+  dependencies to maintain for the site itself.
+
+## 7. Security model
+
+- No secrets in the repo, ever. CI publishes with `GITHUB_TOKEN` scoped to
+  the workflow’s `permissions:` block.
+- The optional browser token is fine-grained, single-repo, and stored only
+  in the user’s browser. Alternative manual path needs no token at all.
+- Recipes are untrusted input: every numeric param is clamped to schema
+  ranges and every enum whitelisted inside the generator before use.
+
+## 8. QA process
+
+- Unit tests (`tests/`): recipe normalisation/clamping, GLB validator
+  (fixture + negative cases), publisher idempotency.
+- CI (`ci.yml`): py_compile, unit tests, JS syntax, a recipe smoke-test for
+  every generator, JSON validity of schema/examples/index.
+- Visual QA during development: each generator rendered with Cycles at
+  several frames/angles (`tools/render_preview.py`); bugs found this way
+  (subdivision point-collapse, black normal maps, weight-regime artefacts,
+  shell clearance) are documented in §2.4/§2.5/§4.
+
+## 9. Roadmap
+
+1. **MPFB2 backend (optional)** — scaffolded (§10.10): pinned setup script,
+   headless build script and a manual-only workflow exist; not yet exercised
+   in CI (local pip-`bpy` cannot install extensions). Animation-clip
+   retargeting to the GameEngine rig remains open.
+2. **Draco compression** — done (§10.7).
+3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
+4. **Root-motion walk/run** variants — done (§10.6).
+5. **Winged creature + Rogue outfit** — done (§10.8).
+6. **In-CI thumbnails** — done: Cycles still from the `.blend` in `generate.yml` (§10.5).
+7. **Headless agent mode** — done (§10.15): `tools/agent_generate.py` runs
+   the whole pipeline from the CLI without a GPU (pip-`bpy` wheel or a
+   `blender` binary), with a single-JSON stdout contract, exit codes,
+   `--dry-run` recipe validation and seeded batch/random generation aimed
+   at AI agents working in sandboxes.
+
+## 10. Offline & local-first mode (added after review)
+
+Requirement change: **the app must work without GitHub Actions**, and should
+be able to use the user's own on-device resources. The Blender/Actions path
+stays as the optional high-quality builder; everything below became the
+default path.
+
+### 10.1 Vendored engine + service worker (true offline)
+
+three.js is no longer loaded from a CDN. The exact files used
+(≤ 1 MB: `three.module.min.js`, OrbitControls, GLTFLoader, GLTFExporter,
+OBJLoader, RoundedBoxGeometry, RoomEnvironment, BufferGeometryUtils) are
+committed under `docs/vendor/three/` with a local import map — builds are
+reproducible and immune to CDN outages. A service worker (`docs/sw.js`)
+precaches the app shell + vendor files and then serves stale-while-revalidate
+for all same-origin GETs, so after the first visit the site is a fully
+offline PWA (manifest already present). Pitfall found in testing: one wrong
+asset path (`loaders/` vs `exporters/` for GLTFExporter) makes
+`cache.addAll` fail the whole install — all precache URLs are now fetch-verified.
+
+### 10.2 On-device GLB build (no Actions, no account)
+
+**Build offline** in the browser: the parametric model currently shown is
+exported with three's `GLTFExporter` (binary GLB). Animations are *baked* by
+sampling the same pose functions that drive the live preview at 30 fps over
+one loop and recording every node's local position/quaternion(/scale) into
+`VectorKeyframeTrack`/`QuaternionKeyframeTrack`s named `<node-uuid>.position`
+— the exporter resolve nodes via `PropertyBinding.findNode`, which matches
+uuids, so duplicate node names are harmless. The exported file was verified
+with the repo's own strict validator (character walk: 13,364 tris, walk clip
+2.4 s / 123 channels, valid). Trade-off vs. Blender: node-hierarchy animation
+instead of a skinned mesh, no subdivision surface, flat PBR colours instead
+of generated texture maps — declared honestly in the UI and README, and the
+reason the Blender path remains as an option rather than being deleted.
+
+### 10.3 User's own resources (import + local gallery)
+
+- **Import**: `.glb`/`.gltf` via GLTFLoader, `.obj` via OBJLoader, recipe
+  `.json` (sanitised through the same clamp/whitelist rules as drafts).
+  Entry points: file picker **and drag & drop onto the viewport**.
+  (`.gltf` files referencing external `.bin`/textures need their folder —
+  blob URLs cannot resolve siblings; the error message says so.)
+- **On-device gallery**: built/imported models are stored as Blobs in
+  IndexedDB (`modelforge-local`), rendered in the “On this device” gallery
+  with view/download/delete, and survive reloads/work offline. Object URLs
+  are revoked after load; storage failures (private mode, quota) degrade to
+  “download only” without breaking the build.
+- Imported scenes re-export through the same GLB exporter (e.g. OBJ → GLB).
+
+### 10.4 Systematic hardening bundled with this change
+
+- Recipe/draft import is sanitised (`sanitizeParams`): unknown keys dropped,
+  ranges clamped, colours/enums whitelisted — mirroring the Python side.
+- WebGL-unavailable fallback stub: customiser, recipes and both build paths
+  keep working on devices without WebGL (preview becomes a notice).
+- Import-map/CDN removal also removes a tracking/availability dependency.
+- “Reset design to defaults” button; viewport drag-over highlight;
+  `preventDefault` on window drop so a missed drop never navigates away.
+- Browser-tested end-to-end (headless Chromium): offline export magic bytes
+  (`glTF`), strict-validator pass on the exported file, import via picker
+  and drag-&-drop, IndexedDB persistence across reload, SW registration,
+  generator smoke on mobile — 25/25 checks, zero console errors.
+
+### 10.5 Multi-preset builds + gallery thumbnails
+
+- **Multi-preset (offline):** one click loops Low/Medium/High through the
+  same builder/exporter, restoring the user's selected preset afterwards;
+  each result lands in the on-device gallery (and downloads, permission
+  permitting). Measured on the test machine: ~0.6/0.7/0.9 MB for a character.
+- **Local thumbnails:** at save time the preview renders one frame
+  synchronously and downscales the canvas to a 320 px JPEG (~15–30 KB),
+  stored next to the Blob in IndexedDB and shown on the card.
+- **CI thumbnails:** the generate workflow renders `thumbnail.jpg` from the
+  just-built `.blend` with `tools/render_preview.py` (Cycles CPU, 16 samples,
+  480 px — seconds on the runner, no GPU needed; earlier assumption that CI
+  must not render at all was too conservative for a single still).
+  `publish_model.py` copies it into `docs/models/<id>/` and indexes it as
+  `thumbnail`; older entries without one render text-only cards. JPEG output
+  is selected by file extension in `render_preview.py`
+  (`ImageFormatSettings.file_format` on Blender 4.x/5.x, `format` legacy).
+
+### 10.6 Root motion for walk/run (Blender + offline)
+
+Optional `root_motion` bool (character/robot/creature; Motion group in the
+UI, first-class bool param through recipes.py/schema/params.js with
+string-coercion on the Python side). Blender: the armature object travels
+linearly along -Y (front) over the clip — walk `0.85·H` per gait cycle, run
+`1.7·H`, creature `0.8/1.5·size` — keyframed at frame 1 (origin, so the
+exported bind pose is unshifted) and the last frame; measured on the test
+machine: character walk travels exactly -4.46 m over the clip and the GLB
+gains one translation channel (57→58). Engines loop the clip back to the
+origin; game code typically advances the character controller by the same
+delta. The browser preview scales travel to 30% and centres it so the
+subject stays framed (the baked offline export inherits the scaled travel —
+documented approximation, true distance is a Blender-path feature).
+
+### 10.7 Draco compression (optional Blender-build output)
+
+Opt-in `draco` flag at recipe top level (normalized like `root_motion`),
+UI checkbox persisted in the browser, workflow input `draco`, and
+`--draco` flags on `generate.py`/`make_recipe.py`. `common.finish_and_export`
+adds `export_draco_mesh_compression_enable` (level 7) and falls back to a
+plain export with a log line on exporters without Draco. Measured: sample
+character 4.77 MB → 3.26 MB (-32%), sword 292 KB → 269 KB (texture-bound);
+strict validator passes (accessor min/max survive compression). The web
+viewer vendors three's Draco decoder (`docs/vendor/three/libs/draco/gltf/`,
+precached by the service worker) via `DRACOLoader.setDecoderPath`, verified
+by loading a real Blender Draco GLB in headless Chromium, animation included.
+Publish index records `draco: true/false` (badge in the gallery). Offline
+browser exports are not Draco-compressed (GLTFExporter has no Draco support).
+
+### 10.8 Creature wings + Rogue outfit
+
+New creature param `wings` (`none`/`small`/`large`): one bone per side from
+the shoulder blades (`wing.R`/`wing.L`, parented to `chest`) with a thin
+double-sided membrane lofted between the arm bone, a rear strut point and a
+trailing-edge midpoint, skinned to the wing bone and exported as
+`doubleSided`. Wing bones flap in local X (mirrored per side): gentle idle
+sway, small walk flap, stronger run flap, folded in sit. The browser preview
+builds the same membrane and flapping. New character outfit `rogue`: leather
+tunic + belt with gold buckle, open-front cape with flared hem, shoulder
+mantle with gold clasp, deep hood, long sleeves, trousers and leather boots
+— implemented in both the Blender builder and the three.js preview. Also
+fixed two pre-existing issues found while testing: roomier long sleeves for
+formal/fantasy/rogue (skin no longer pokes through) and a larger fantasy
+tunic (removes a small skin artefact at the front hem).
+
+### 10.9 Creature jump, Mage outfit, share links, gallery showcase
+
+Creature `jump` clip: keyframed crouch → launch → airborne tuck → landing
+with a parabolic root arc (~0.55·size peak; measured +1.0 m for size 1.7 in
+Blender), mirrored in the browser preview; strong wing flap while airborne.
+New character outfit `mage`: fitted robe top + straight robe skirt to
+mid-shin, gold sash, collar trim, wide bell sleeves, pointed hat (brim,
+bent crown, gold band) — Blender and preview. Share links: "Copy link to
+this design" puts the full recipe in a `#recipe=<base64url>` URL hash; the
+hash wins over the local draft on load (sanitized like any import), so a
+design can be shared without an account or server. The published gallery
+now showcases four models (Demo Hero, Shadow Rogue, Sky Stag with wings +
+root motion, Archmage), each with a Cycles thumbnail.
+
+### 10.10 MPFB2 photoreal path (experimental scaffold)
+
+Probe results (2026-12-30): MPFB2 master (pinned commit `894957c`) is ~46 MB
+as a codeload zip and ships its own base mesh + targets; the makehuman
+system-assets pack (skins/hair/clothes .mhclo) is a separate download.
+MPFB2 >= 0.9 is a Blender *extension* — the pip `bpy` module used locally
+cannot install it (`package_install_files` ops absent; legacy addon enable
+fails with "package does not name an extension"), so verification must
+happen with a real Blender binary in CI. Deliverables: `tools/setup_mpfb.sh`
+(downloads the pinned MPFB2, builds/installs the extension, probes the
+Python API), `tools/mpfb_build_human.py` (recipe → MPFB human: macro
+targets for height/weight/muscle/age, GAMEENGINE skin, `game_engine` rig,
+optional hair/clothes assets, exact-height scaling, .blend + .glb export)
+and `.github/workflows/photoreal.yml` (manual dispatch only, artifact
+upload; deliberately separate from the default pipeline). Open follow-ups:
+first CI run to shake out extension-install differences between Blender
+versions, system-assets pack wiring, and retargeting ModelForge clips onto
+the GameEngine rig (MPFB2 ships bone-mapping CSVs under
+`src/build_utilities/translate_game_engine_to_rigify.csv`).
+
+### 10.11 Shield generator, sword blade styles, complete gallery
+
+New `shield` generator (the 8th): polar-grid plate mesh from a shape
+outline (round/kite/heater/tower sampled by ray-polygon intersection),
+curved front with flat back and side wall, proud rim band, dome/spike boss,
+painted emblem (cross/stripe/disc) and a back grip — object-level
+spin/float/idle animation like the other props, in Blender and in the
+three.js preview. Sword gains `blade_style`: `straight` (curve ignored),
+`curved` (curve baked to at least 0.55) and `dagger` (short, wide,
+straight). The published gallery now covers all 8 generators with 10
+models (Demo Hero, Shadow Rogue, Sky Stag, Archmage, Scout Robot, GT
+Coupe, Knight's Blade, Cherry Tree, Amethyst Cluster, Crusader Shield),
+each generated locally, strict-validated and thumbnailed with Cycles.
+Service-worker cache bumped to `modelforge-v3` for the updated JS.
+
+### 10.12 Creature tail styles + character beard
+
+Creature `tail_style`: `none` (hidden stub), `short` (45% length), `long`
+(default, unchanged), `club` (tube swells to a ball tip) and `spade` (flat
+wide blade tip) — drives bones, tube radii and tip mesh in Blender,
+mirrored in the preview. Character `beard`: `none`/`short`/`full` tapered
+loft hanging from the jaw in hair colour (mouth stays clear), previewed as
+a tapered cylinder; character-only by construction (robot uses its own
+builder). Verified with Blender renders (club/spade/full beard),
+strict-valid GLBs, and browser checks for param presence/absence per
+generator.
+
+### 10.13 CI hardening + robot backpacks + creature mane
+
+CI (`ci.yml`) now also: (a) smoke-normalizes *every* example recipe and
+includes `shield` in the generator list (it was missing); (b) runs a
+schema↔recipes sync unit test (`tests/test_schema_sync.py`) so
+`schema/recipe.schema.json` can never silently drift from
+`blender/recipes.py` ranges/enums or the generator enum; and (c) has a
+`build-smoke` job that downloads the checksum-verified portable Blender
+(same pattern/cache as `generate.yml`), builds all 8 generators at the low
+preset and strict-validates each GLB — the job's commands were simulated
+locally with pip-`bpy` (8/8 OK in ~15 s). Content additions: robot
+`backpack` (none/box/twin oxygen tanks with accent caps) and creature
+`mane` (none/short/long flattened ridge segments along the neck/back in
+darkened fur), both mirrored in the preview.
+
+
+### 10.14 Systematic param audit, glasses, car tuning, web-sync guard
+
+A full param-by-param audit (every `recipes.py` param checked against the
+Blender builders, `docs/js/preview.js`, `docs/js/params.js` and the schema)
+found exactly one real gap: `character.jaw_width` was never mirrored in the
+preview — fixed by applying the same smoothstep taper to the preview skull
+geometry. New content: character `glasses` (none/round/square/shades —
+torus frames + bridge + temples skinned to the head; shades get filled
+dark lenses) and car `bullbar`/`roof_box` booleans (chrome tube guard;
+dark cargo box with paint-matched lid), both mirrored in the preview.
+`tools/check_web_sync.mjs` + `TestWebSync` now lock `params.js` to
+`recipes.py` (kinds, ranges, enum values, defaults and clip lists), so
+web/recipe drift fails CI like schema drift does. QA on the new gallery
+builds fixed three long-standing garment issues: beard rings now curve
+back to hug the neck (a straight vertical panel before), the hip band is
+larger/lower (pelvis skin showed at the waist), and formal/fantasy long
+sleeves got wider elbow radii plus intermediate rings (skin poked through
+at a bent elbow). `generate.py` now writes the recipe-name slug into the
+meta (was the output file name), so `publish_model.py` derives proper
+`slug-sha8` ids by default. Gallery grew to 12 models
+(`the-professor-27b0c3aa`, `overlander-suv-79d7d08e`). Verified with
+strict-valid Blender builds + renders (glasses front/close-up, shades,
+bull bar/roof box), browser tests (7/7 new, 25/25 + 4/4 regressions) and
+33 Python unit tests.
+
+
+### 10.15 Headless agent mode (no GPU, no browser, no Actions)
+
+Requirement: AI agents in GPU-less sandboxes must be able to drive the
+whole pipeline from a terminal. `tools/agent_generate.py` is the single
+entry point: recipe (flags, `--set`, `--params-json` or an existing
+`--recipe` file) → headless Blender build → strict GLB validation →
+optional Cycles thumbnail → optional gallery publish
+(`tools/publish_model.py`). Everything is CPU-only: generation is pure
+`bpy` geometry work (measured budgets in §5), thumbnails render Cycles at
+24 samples / 480 px.
+
+Blender is driven headlessly in whichever form exists: the `bpy` wheel
+importable by the current interpreter (generation is a subprocess of
+`blender/generate.py`, whose direct-script mode the wheel supports), or a
+`blender` binary on PATH (`--python` mode). Detection uses
+`importlib.util.find_spec` so the parent process never imports `bpy`.
+
+Agent contract:
+
+- Diagnostics go to **stderr**; **stdout carries exactly one JSON object**
+  (`status`, `environment`, `results[]` with per-item seed/files/validation/
+  triangles/duration).
+- Exit codes: `0` ok or dry run, `1` generation/validation failure,
+  `2` environment missing (with an install hint in the JSON).
+- `--dry-run` builds and writes the normalized recipe JSON without
+  Blender, so an agent in a plain-Python sandbox can validate a design
+  before spending build time; `--count N` + `--random-params` generates N
+  seeded variants (params drawn from the `recipes.py` spec ranges) in one
+  call — e.g. gallery sweeps.
+- The tool also works when launched as `blender --python
+  tools/agent_generate.py -- <args>` (everything after `--` is parsed).
+
+Verified end-to-end in a GPU-less sandbox with the pip `bpy` wheel: a
+2-item randomized creature batch with thumbnails finished in ~17 s
+(both strict-valid), and a publish run produced a correct
+`slug-sha8` gallery entry in a scratch repo. Unit tests
+(`tests/test_agent_generate.py`) cover the no-Blender paths (coercion,
+recipe building, dry-run JSON contract, exit-2 environment handling) so
+plain-Python CI exercises them; the CI checks job also smoke-runs
+`--dry-run`. The MPFB2 photoreal path (§10.10) is expected to ride on
+this CLI once its CI run works, and the bpy-free pieces (recipes,
+validation, publishing) already run anywhere Python 3.10+ does.
+
+## 11. References
+
+- Blender glTF exporter documentation (apply modifiers, animation modes).
+- MakeHuman Community — MPFB 2 documentation & licensing (GPL code, CC0 core
+  assets): <https://static.makehumancommunity.org/mpfb/>
+- glTF 2.0 specification (Khronos).
+- GitHub docs: Pages limits; Actions `GITHUB_TOKEN` event behaviour;
+  fine-grained PAT repository permissions.

@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/models/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile Python sources
+        run: |
+          set -euo pipefail
+          python3 -m py_compile blender/*.py tools/*.py tests/*.py
+          echo "py_compile OK"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Headless agent CLI smoke (dry run, no Blender needed)
+        run: |
+          set -euo pipefail
+          python3 tools/agent_generate.py --dry-run --generator shield --seed 5 \
+            --out-dir /tmp/agent-smoke > /tmp/agent-smoke.json
+          python3 -m json.tool /tmp/agent-smoke.json > /dev/null
+          grep -q '"status": "dry-run"' /tmp/agent-smoke.json
+          echo "agent CLI dry-run OK"
+
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          for f in docs/js/*.js; do
+            cp "$f" /tmp/check.mjs
+            node --check /tmp/check.mjs
+            echo "OK $f"
+          done
+
+      - name: Smoke-test every generator recipe
+        run: |
+          set -euo pipefail
+          for gen in character robot creature car sword tree rock shield; do
+            python3 tools/make_recipe.py --generator "$gen" --preset low --name "CI $gen" --seed 1 --out - > /dev/null
+            echo "recipe OK: $gen"
+          done
+          python3 -m json.tool schema/recipe.schema.json > /dev/null
+          python3 -m json.tool docs/models/index.json > /dev/null
+          python3 -m json.tool examples/hero-character.json > /dev/null
+          for f in examples/*.json; do
+            python3 -c "import json,sys; sys.path.insert(0,'blender'); import recipes; recipes.normalize_recipe(json.load(open(sys.argv[1])))" "$f"
+            echo "example OK: $f"
+          done
+          echo "JSON OK"
+
+  build-smoke:
+    # Real-Blender smoke build of every generator at the low preset.
+    # Catches runtime errors in the builders (not just recipe plumbing)
+    # on every PR. Mirrors the Blender download in generate.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: .build/blender
+          key: blender-5.0.1-linux-x64-v1
+
+      - name: Download Blender (official portable build, checksum-verified)
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BLENDER_VERSION="5.0.1"
+          SERIES="${BLENDER_VERSION%.*}"
+          BASE="https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}-linux-x64"
+          mkdir -p .build
+          curl -fsSL --retry 3 -o ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" "${BASE}.tar.xz"
+          curl -fsSL --retry 3 -o .build/blender.sha256 "https://download.blender.org/release/Blender${SERIES}/blender-${BLENDER_VERSION}.sha256"
+          (cd .build && grep "blender-${BLENDER_VERSION}-linux-x64.tar.xz" blender.sha256 | sha256sum -c -)
+          mkdir -p .build/blender
+          tar -xJf ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -C .build/blender --strip-components=1
+          .build/blender/blender --version | head -n 2
+
+      - name: Build every generator (low preset) and strict-validate
+        run: |
+          set -euo pipefail
+          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          test -n "$BLENDER_BIN"
+          for gen in character robot creature car sword tree rock shield; do
+            python3 tools/make_recipe.py --generator "$gen" --preset low --name "Smoke $gen" --seed 3 --out "smoke-$gen.json"
+            echo "BUILD $gen ..."
+            if ! "$BLENDER_BIN" -b --factory-startup --python-exit-code 1 --python blender/generate.py -- \
+              --recipe "smoke-$gen.json" --output-dir "smoke-out/$gen" --file-name model > "smoke-$gen.log" 2>&1; then
+              MSG=$(tail -12 "smoke-$gen.log" | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+              echo "::error::Blender build failed for ${gen}. Log tail: ${MSG}"
+              tail -30 "smoke-$gen.log"
+              exit 1
+            fi
+            grep -q "GENERATION_OK" "smoke-$gen.log"
+            GLB_FILE="$(ls smoke-out/$gen/*.glb | head -n 1)"
+            if ! python3 tools/validate_glb.py "$GLB_FILE" --strict > "smoke-$gen.validate.log" 2>&1; then
+              MSG=$(tail -c 1500 "smoke-$gen.validate.log" | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+              echo "::error::GLB validation failed for ${gen}. Validator: ${MSG}"
+              cat "smoke-$gen.validate.log"
+              exit 1
+            fi
+            echo "BUILD OK: $gen"
+          done

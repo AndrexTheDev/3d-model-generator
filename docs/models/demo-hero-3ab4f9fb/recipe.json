@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "name": "Demo Hero",
+  "slug": "demo-hero",
+  "generator": "character",
+  "preset": "medium",
+  "seed": 42,
+  "animation": {
+    "clip": "wave",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.78,
+    "muscle": 0.5,
+    "body_weight": 0.35,
+    "head_size": 1.0,
+    "shoulder_width": 1.05,
+    "hip_width": 0.95,
+    "leg_ratio": 0.48,
+    "skin_tone": "#c68863",
+    "eye_color": "#4a3220",
+    "nose_size": 1.0,
+    "jaw_width": 1.0,
+    "hair_style": "short",
+    "hair_color": "#2b211c",
+    "hair_length": 0.5,
+    "outfit": "fantasy",
+    "top_color": "#3f7fbf",
+    "bottom_color": "#2e3440",
+    "shoe_color": "#6b4423",
+    "animation": "wave"
+  }
+}

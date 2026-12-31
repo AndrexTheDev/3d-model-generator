@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "name": "Cherry Tree",
+  "slug": "model",
+  "generator": "tree",
+  "preset": "medium",
+  "seed": 13,
+  "animation": {
+    "clip": "sway",
+    "fps": 30
+  },
+  "params": {
+    "height": 4.2,
+    "trunk_thickness": 1.0,
+    "branches": 5,
+    "foliage_density": 0.6,
+    "style": "cherry",
+    "leaf_color": "#4a7c3a",
+    "leaf_color_2": "#6fa653",
+    "animation": "sway"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Cherry Tree",
+    "slug": "cherry-tree",
+    "generator": "tree",
+    "preset": "medium",
+    "seed": 13,
+    "draco": false,
+    "animation": {
+      "clip": "sway",
+      "fps": 30
+    },
+    "params": {
+      "height": 4.2,
+      "trunk_thickness": 1.0,
+      "branches": 5,
+      "foliage_density": 0.6,
+      "style": "cherry",
+      "leaf_color": "#4a7c3a",
+      "leaf_color_2": "#6fa653",
+      "animation": "sway"
+    }
+  },
+  "output": {
+    "triangles": 7440,
+    "target_triangles": 90000,
+    "meshes": [
+      {
+        "name": "Branch.0",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.1",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.10",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.11",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.12",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.13",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.14",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.15",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.16",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.17",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.18",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.19",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.2",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.20",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.21",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.22",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.23",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.24",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.25",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.26",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.27",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.28",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.3",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.4",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.5",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.6",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.7",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.8",
+        "triangles": 96
+      },
+      {
+        "name": "Branch.9",
+        "triangles": 96
+      },
+      {
+        "name": "Crown",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.0",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.1",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.10",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.11",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.12",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.13",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.14",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.15",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.16",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.17",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.19",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.2",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.20",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.21",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.22",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.23",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.24",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.25",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.26",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.28",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.3",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.4",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.5",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.7",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.8",
+        "triangles": 168
+      },
+      {
+        "name": "Foliage.9",
+        "triangles": 168
+      },
+      {
+        "name": "Trunk",
+        "triangles": 120
+      }
+    ],
+    "mesh_count": 57,
+    "bones": [],
+    "animations": [
+      "sway"
+    ],
+    "clip": "sway",
+    "frames": 121,
+    "fps": 30,
+    "duration_seconds": 4.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}

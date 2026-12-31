@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "Shadow Rogue",
+  "slug": "shadow-rogue",
+  "generator": "character",
+  "preset": "medium",
+  "seed": 23,
+  "animation": {
+    "clip": "walk",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.75,
+    "build": "slim",
+    "skin_color": "#c68863",
+    "hair_color": "#2b2119",
+    "hair_style": "short",
+    "top_color": "#3f4a3a",
+    "bottom_color": "#2c2620",
+    "shoe_color": "#4a3220",
+    "outfit": "rogue",
+    "animation": "walk"
+  }
+}
