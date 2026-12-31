@@ -372,6 +372,41 @@ def build_character_meshes(p, cfg, seed):
     head_part(mouth, ("head",))
     strip_subdiv(mouth)
 
+    # Glasses: frame rings + bridge + temples around the eyes (front is -Y).
+    glasses_style = p.get("glasses", "none")
+    if glasses_style != "none":
+        frame_mat = make_material("GlassesFrame", "#26262b", roughness=0.35, metallic=0.5)
+        shade_mat = make_material("Shades", "#101216", roughness=0.08, metallic=0.25, alpha=0.96)
+        lens_r = 0.0165 * H * p["head_size"]
+        eye_y = -hr_y * 0.95
+        eye_z = head_cz + hr_z * 0.10
+        tube_r = 0.0024 * H
+        for s in (1, -1):
+            ex = s * hr_x * 0.42
+            if glasses_style == "shades":
+                lens = ellipsoid(f"Shade.{s}", _v(ex, eye_y, eye_z),
+                                 (lens_r * 1.3, H * 0.004, lens_r * 0.66),
+                                 shade_mat, seg=max(radial // 2, 14), rings=10)
+                head_part(lens, ("head",))
+                strip_subdiv(lens)
+            else:
+                ring = torus(f"Glasses.{s}", _v(ex, eye_y, eye_z), lens_r, tube_r,
+                             frame_mat, rotation=(math.pi / 2, 0, 0),
+                             major_seg=max(radial, 20), minor_seg=8)
+                if glasses_style == "square":
+                    ring.scale = (1.28, 0.84, 1.0)
+                    apply_all_transforms(ring)
+                head_part(ring, ("head",))
+                strip_subdiv(ring)
+            temple = limb(f"Temple.{s}", _v(ex + s * lens_r * 0.95, -hr_y * 0.92, eye_z + lens_r * 0.3),
+                          _v(s * hr_x * 0.97, -hr_y * 0.08, head_cz + hr_z * 0.02),
+                          tube_r, tube_r, frame_mat, seg=8)
+            head_part(temple, ("head",))
+        bridge = limb("GlassesBridge", _v(-lens_r * 0.55, eye_y, eye_z + lens_r * 0.3),
+                      _v(lens_r * 0.55, eye_y, eye_z + lens_r * 0.3),
+                      tube_r, tube_r, frame_mat, seg=8)
+        head_part(bridge, ("head",))
+
     # ------------------------------- Hair -------------------------------- #
     hair_style = p["hair_style"]
     hair_len = p["hair_length"]
@@ -439,14 +474,15 @@ def build_character_meshes(p, cfg, seed):
     # Beard: tapered loft hanging from the jaw (front is -Y).
     beard_style = p.get("beard", "none")
     if beard_style in ("short", "full"):
-        drop = hr_z * (1.05 if beard_style == "short" else 1.55)
+        drop = hr_z * (1.05 if beard_style == "short" else 1.35)
         beard_rings = []
-        for i in range(5):
-            tt = i / 4
+        for i in range(6):
+            tt = i / 5
             z = head_cz - hr_z * 0.28 - drop * tt
             rx = hr_x * (0.90 - (0.52 if beard_style == "short" else 0.42) * tt)
             ry = hr_y * (0.68 - 0.38 * tt)
-            beard_rings.append(ellipse_ring(_v(0, -hr_y * 0.22, z), rx, ry, radial))
+            cy = -hr_y * 0.22 + tt * hr_y * 0.30  # curve back to hug the neck
+            beard_rings.append(ellipse_ring(_v(0, cy, z), rx, ry, radial))
         beard_obj = loft("Beard", beard_rings, hair_mat, cap_start=True, cap_end=True)
         skinned(beard_obj, ["head", "neck"], big=True)
 
@@ -726,7 +762,7 @@ def build_character_meshes(p, cfg, seed):
     # Hip band: covers trouser tops and the pelvis/shirt junction.
     if outfit != "dress":
         hip_mat = metal_mat if outfit == "armor" else (top_mat if outfit == "scifi" else bottom_mat)
-        _hb_y, _hb_z = (hip_outer_x * 0.90, H * 0.088) if outfit == "rogue" else (hip_outer_x * 0.80, H * 0.078)
+        _hb_y, _hb_z = (hip_outer_x * 0.90, H * 0.088) if outfit == "rogue" else (hip_outer_x * 0.88, H * 0.095)
         hip_band = ellipsoid("HipBand", _v(0, 0, hip_z + 0.012 * H),
                              (hip_outer_x * 1.10, _hb_y, _hb_z), hip_mat,
                              seg=max(radial, 16), rings=max(int(radial * 0.7), 10))
@@ -774,8 +810,11 @@ def build_character_meshes(p, cfg, seed):
                                             [upper_r * 1.62, fore_r * 1.55, fore_r * 1.72], top_mat, seg=radial)
             skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
         else:  # formal / fantasy long sleeves
-            sleeve_tube = tube_along_points(f"SleeveLong.{side}", [shoulder_ext, elbow, wrist],
-                                            [upper_r * 1.52, fore_r * 1.30, fore_r * 0.88], top_mat, seg=radial)
+            sleeve_pts = [shoulder_ext, shoulder.lerp(elbow, 0.55), elbow,
+                          elbow.lerp(wrist, 0.45), wrist]
+            sleeve_tube = tube_along_points(f"SleeveLong.{side}", sleeve_pts,
+                                            [upper_r * 1.55, upper_r * 1.36, upper_r * 1.28,
+                                             fore_r * 1.20, fore_r * 0.90], top_mat, seg=radial)
             skinned(sleeve_tube, [f"upper_arm.{side}", f"forearm.{side}"], big=True)
         if outfit == "armor":
             pauldron = ellipsoid(f"Pauldron.{side}", shoulder + _v(s * H * 0.012, 0, H * 0.018),

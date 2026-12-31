@@ -113,6 +113,7 @@ PARAM_SPECS = {
         "hair_color": _color("#2b211c"),
         "hair_length": _f(0.0, 1.0, 0.5),
         "beard": _enum(("none", "short", "full"), "none"),
+        "glasses": _enum(("none", "round", "square", "shades"), "none"),
         "outfit": _enum(
             ("casual", "sport", "formal", "fantasy", "armor", "dress", "scifi", "rogue", "mage"), "casual"
         ),
@@ -164,6 +165,8 @@ PARAM_SPECS = {
         "color": _color("#b03030"),
         "glass_tint": _color("#18222e"),
         "spoiler": _f(0.0, 1.0, 0.0),
+        "bullbar": _b(False),
+        "roof_box": _b(False),
         "rim_color": _color("#c8ccd2"),
         "animation": _enum(ANIMATION_CLIPS["car"], "idle"),
     },

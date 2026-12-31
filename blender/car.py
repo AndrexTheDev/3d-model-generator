@@ -190,6 +190,20 @@ def build(recipe, cfg):
                         0.022, 0.022, chrome, seg=10)
             add_body(rail)
 
+    # Roof cargo box (dark shell, paint-matched lid).
+    if p.get("roof_box"):
+        rbox_h = body_h * 0.24
+        rbox_z = base_z + cabin_h * 0.94 + body_h * 0.035 + rbox_h / 2 - 0.015
+        rbox_len = min(abs(roof_y1 - roof_y0) * 0.95, cabin_len * 0.62)
+        rbox = box("RoofBox", _v(0, (roof_y0 + roof_y1) / 2, rbox_z),
+                   (cabin_w * 0.60, rbox_len, rbox_h), dark,
+                   bevel=body_h * 0.05, bevel_segments=bevel_seg)
+        add_body(rbox)
+        lid = box("RoofBoxLid", _v(0, (roof_y0 + roof_y1) / 2, rbox_z + rbox_h * 0.38),
+                  (cabin_w * 0.62, rbox_len * 0.97, rbox_h * 0.30), paint,
+                  bevel=body_h * 0.04, bevel_segments=bevel_seg)
+        add_body(lid)
+
     # Pickup bed
     if style == "pickup":
         bed_front = cabin_center_y + cabin_len * 0.5
@@ -252,6 +266,26 @@ def build(recipe, cfg):
             strut = box(f"SpoilerStrut.{sx}", _v(sx * width * 0.28, sy, (sz + body_top) / 2),
                         (0.045, 0.10, abs(sz - body_top) + 0.03), dark)
             add_body(strut)
+    # Bull bar: chrome tube frame ahead of the grille.
+    if p.get("bullbar"):
+        bar_y = front_y - 0.13
+        bar_r = 0.028
+        bar_z0 = body_bottom + body_h * 0.05
+        bar_z1 = body_bottom + body_h * 0.68
+        for bx in (-width * 0.32, 0.0, width * 0.32):
+            upright = limb(f"BullbarUp.{bx:+.2f}", _v(bx, bar_y, bar_z0), _v(bx, bar_y, bar_z1),
+                           bar_r, bar_r, chrome, seg=10)
+            add_body(upright)
+        for fz in (0.30, 0.60):
+            cross = limb(f"BullbarCross.{fz}", _v(-width * 0.32, bar_y, body_bottom + body_h * fz),
+                         _v(width * 0.32, bar_y, body_bottom + body_h * fz),
+                         bar_r, bar_r, chrome, seg=10)
+            add_body(cross)
+        for sx in (-1, 1):
+            mount = limb(f"BullbarMount.{sx}", _v(sx * width * 0.32, bar_y, body_bottom + body_h * 0.12),
+                         _v(sx * width * 0.32, front_y + 0.05, body_bottom + body_h * 0.12),
+                         bar_r * 0.9, bar_r * 0.9, chrome, seg=8)
+            add_body(mount)
     # Side skirts + exhaust
     if detail >= 0.4:
         for sx in (-1, 1):

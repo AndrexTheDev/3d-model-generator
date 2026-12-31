@@ -249,6 +249,16 @@
             "full"
           ],
           "default": "none"
+        },
+        "glasses": {
+          "type": "string",
+          "enum": [
+            "none",
+            "round",
+            "square",
+            "shades"
+          ],
+          "default": "none"
         }
       },
       "required": []
@@ -541,6 +551,14 @@
             "turntable"
           ],
           "default": "idle"
+        },
+        "bullbar": {
+          "type": "boolean",
+          "default": false
+        },
+        "roof_box": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": []

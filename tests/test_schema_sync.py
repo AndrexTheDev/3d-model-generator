@@ -7,6 +7,8 @@ so CI fails if ranges/enums fall out of sync.
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +62,42 @@ class TestSchemaSync(unittest.TestCase):
                 raw = json.load(fh)
             normalized = recipes.normalize_recipe(raw)
             self.assertEqual(normalized["generator"], raw.get("generator", "character"), fname)
+
+
+class TestWebSync(unittest.TestCase):
+    """docs/js/params.js must numerically mirror blender/recipes.py.
+
+    Runs tools/check_web_sync.mjs under Node; skipped when Node is absent
+    (CI always provides it)."""
+
+    def test_web_params_match_recipes(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        dump = {}
+        for gen, specs in recipes.PARAM_SPECS.items():
+            # "animation" is not a web param def; the clip list is compared instead.
+            dump[gen] = {"__clips__": list(recipes.ANIMATION_CLIPS[gen])}
+            for name, (kind, lo, hi, default) in specs.items():
+                if name == "animation":
+                    continue
+                dump[gen][name] = {
+                    "kind": kind,
+                    "min": lo if kind in ("float", "int") else None,
+                    "max": hi if kind in ("float", "int") else None,
+                    "values": list(lo) if kind == "enum" else None,
+                    "default": default,
+                }
+        script = os.path.join(HERE, "..", "tools", "check_web_sync.mjs")
+        proc = subprocess.run(
+            [node, script],
+            input=json.dumps(dump),
+            capture_output=True,
+            text=True,
+            cwd=os.path.join(HERE, ".."),
+            timeout=60,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":

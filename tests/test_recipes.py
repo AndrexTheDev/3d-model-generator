@@ -127,6 +127,22 @@ class TestNormalizeRecipe(unittest.TestCase):
         r = recipes.normalize_recipe({"generator": "creature", "params": {"mane": "mohawk"}})
         self.assertEqual(r["params"]["mane"], "none")
 
+    def test_character_glasses_enum(self):
+        r = recipes.normalize_recipe({"generator": "character"})
+        self.assertEqual(r["params"]["glasses"], "none")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"glasses": "shades"}})
+        self.assertEqual(r["params"]["glasses"], "shades")
+        r = recipes.normalize_recipe({"generator": "character", "params": {"glasses": "monocle"}})
+        self.assertEqual(r["params"]["glasses"], "none")
+
+    def test_car_tuning_bools(self):
+        r = recipes.normalize_recipe({"generator": "car"})
+        self.assertFalse(r["params"]["bullbar"])
+        self.assertFalse(r["params"]["roof_box"])
+        r = recipes.normalize_recipe({"generator": "car", "params": {"bullbar": True, "roof_box": True}})
+        self.assertTrue(r["params"]["bullbar"])
+        self.assertTrue(r["params"]["roof_box"])
+
     def test_draco_flag_normalized(self):
         r = recipes.normalize_recipe({"generator": "character"})
         self.assertFalse(r["draco"])

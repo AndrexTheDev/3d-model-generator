@@ -98,7 +98,7 @@ def main(argv=None):
     meta = {
         "schema_version": recipe_mod.SCHEMA_VERSION,
         "name": recipe["name"],
-        "slug": file_name,
+        "slug": recipe["slug"],  # model slug from the name (not the output file name)
         "generator": gen,
         "preset": recipe["preset"],
         "seed": recipe["seed"],

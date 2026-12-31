@@ -448,6 +448,32 @@ locally with pip-`bpy` (8/8 OK in ~15 s). Content additions: robot
 `mane` (none/short/long flattened ridge segments along the neck/back in
 darkened fur), both mirrored in the preview.
 
+
+### 10.14 Systematic param audit, glasses, car tuning, web-sync guard
+
+A full param-by-param audit (every `recipes.py` param checked against the
+Blender builders, `docs/js/preview.js`, `docs/js/params.js` and the schema)
+found exactly one real gap: `character.jaw_width` was never mirrored in the
+preview — fixed by applying the same smoothstep taper to the preview skull
+geometry. New content: character `glasses` (none/round/square/shades —
+torus frames + bridge + temples skinned to the head; shades get filled
+dark lenses) and car `bullbar`/`roof_box` booleans (chrome tube guard;
+dark cargo box with paint-matched lid), both mirrored in the preview.
+`tools/check_web_sync.mjs` + `TestWebSync` now lock `params.js` to
+`recipes.py` (kinds, ranges, enum values, defaults and clip lists), so
+web/recipe drift fails CI like schema drift does. QA on the new gallery
+builds fixed three long-standing garment issues: beard rings now curve
+back to hug the neck (a straight vertical panel before), the hip band is
+larger/lower (pelvis skin showed at the waist), and formal/fantasy long
+sleeves got wider elbow radii plus intermediate rings (skin poked through
+at a bent elbow). `generate.py` now writes the recipe-name slug into the
+meta (was the output file name), so `publish_model.py` derives proper
+`slug-sha8` ids by default. Gallery grew to 12 models
+(`the-professor-27b0c3aa`, `overlander-suv-79d7d08e`). Verified with
+strict-valid Blender builds + renders (glasses front/close-up, shades,
+bull bar/roof box), browser tests (7/7 new, 25/25 + 4/4 regressions) and
+33 Python unit tests.
+
 ## 11. References
 
 - Blender glTF exporter documentation (apply modifiers, animation modes).

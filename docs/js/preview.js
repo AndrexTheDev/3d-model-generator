@@ -496,6 +496,20 @@ function buildHumanoid(p, cfg, robot) {
     chest.add(neckMesh);
     const skull = mesh(sphere(1, Math.max(seg + 4, 18)), skinM, 0, hc, 0);
     skull.scale.set(hrx, headRz, hry);
+    const jawW = p.jaw_width || 1;
+    if (Math.abs(jawW - 1) > 0.001) {
+      const jawSS = (x) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+      const pos = skull.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const uz = pos.getY(i);
+        if (uz < 0) {
+          const taper = 1 - 0.16 * jawSS((-uz - 0.05) / 0.9) + (jawW - 1) * 0.16 * jawSS(-uz / 0.8);
+          pos.setX(i, pos.getX(i) * taper);
+        }
+      }
+      pos.needsUpdate = true;
+      skull.geometry.computeVertexNormals();
+    }
     head.add(skull);
     const nose = mesh(sphere(H * 0.02 * (p.nose_size || 1), 12), skinM, 0, hc - headRz * 0.15, hry * 0.95);
     nose.scale.set(0.8, 1.15, 1.1);
@@ -517,6 +531,26 @@ function buildHumanoid(p, cfg, robot) {
     const mouth = mesh(new THREE.TorusGeometry(H * 0.016, H * 0.0036, 8, 20), std("#9c5546", { rough: 0.55 }), 0, hc - headRz * 0.55, hry * 0.94);
     mouth.scale.set(1.15, 0.55, 1);
     head.add(mouth);
+
+    if (p.glasses && p.glasses !== "none") {
+      const frameM = std("#26262b", { rough: 0.35, metal: 0.5 });
+      const lensR = H * 0.0165 * (p.head_size || 1);
+      const gy = hc + headRz * 0.1, gz = hry * 1.0;
+      for (const s of [1, -1]) {
+        const gx = s * hrx * 0.42;
+        if (p.glasses === "shades") {
+          const lens = mesh(sphere(1, 16), std("#101216", { rough: 0.08, metal: 0.25 }), gx, gy, gz);
+          lens.scale.set(lensR * 1.3, lensR * 0.66, H * 0.004);
+          head.add(lens);
+        } else {
+          const ring = mesh(new THREE.TorusGeometry(lensR, H * 0.0024, 8, 24), frameM, gx, gy, gz);
+          if (p.glasses === "square") ring.scale.set(1.28, 0.84, 1);
+          head.add(ring);
+        }
+        head.add(cylBetween(V(gx + s * lensR * 0.95, gy + lensR * 0.3, gz), V(s * hrx * 0.97, hc + headRz * 0.02, -hry * 0.08), H * 0.0022, H * 0.0022, frameM, 6));
+      }
+      head.add(cylBetween(V(-lensR * 0.55, gy + lensR * 0.3, gz), V(lensR * 0.55, gy + lensR * 0.3, gz), H * 0.0022, H * 0.0022, frameM, 6));
+    }
 
     // Hair
     const hairStyle = p.hair_style || "short";
@@ -554,7 +588,7 @@ function buildHumanoid(p, cfg, robot) {
       const blen = H * (p.beard === "full" ? 0.14 : 0.075);
       const beardM2 = mesh(new THREE.CylinderGeometry(hrx * 0.9, hrx * (p.beard === "full" ? 0.5 : 0.38), blen, seg), hairM, 0, hc - headRz * 0.55 - blen / 2 + headRz * 0.3, hry * 0.2);
       beardM2.scale.z = 0.8;
-      beardM2.rotation.x = -0.1;
+      beardM2.rotation.x = 0.16;
       head.add(beardM2);
     }
     if (outfit === "armor") {
@@ -1035,6 +1069,12 @@ function buildCar(p, cfg) {
   bodyG.add(cabin);
   const roof = mesh(new RoundedBoxGeometry(width * 0.8, bodyH * 0.09, cabinLen * 0.52, 3, 0.03), paintM, 0, bodyBottom + bodyH * 0.84 + cabinH * 0.98, cabinZ);
   bodyG.add(roof);
+  if (p.roof_box) {
+    const rboxH = bodyH * 0.24;
+    const rboxY = bodyBottom + bodyH * 0.84 + cabinH * 0.98 + bodyH * 0.045 + rboxH / 2 - 0.015;
+    bodyG.add(mesh(new RoundedBoxGeometry(width * 0.52, rboxH, cabinLen * 0.5, 3, bodyH * 0.05), darkM, 0, rboxY, cabinZ));
+    bodyG.add(mesh(new RoundedBoxGeometry(width * 0.54, rboxH * 0.3, cabinLen * 0.49, 2, bodyH * 0.04), paintM, 0, rboxY + rboxH * 0.38, cabinZ));
+  }
   // Lights/grille/bumpers (front = +Z)
   const hlM = std("#fff2cf", { emission: "#ffe9b0", emissionStrength: 1.6, rough: 0.2 });
   const tlM = std("#c01824", { emission: "#e01a28", emissionStrength: 1.4, rough: 0.2 });
@@ -1064,6 +1104,21 @@ function buildCar(p, cfg) {
     wing.rotation.x = -0.14;
     bodyG.add(wing);
     for (const s of [1, -1]) bodyG.add(mesh(new THREE.BoxGeometry(0.045, sz - bodyBottom - bodyH + 0.03, 0.1), darkM, s * width * 0.28, (sz + bodyBottom + bodyH) / 2, -length * 0.44));
+  }
+
+  if (p.bullbar) {
+    const chromeM = std("#d5d9de", { rough: 0.2, metal: 0.9 });
+    const barZ = length * 0.5 + 0.1;
+    const barR = 0.028;
+    for (const bx of [-width * 0.32, 0, width * 0.32]) {
+      bodyG.add(cylBetween(V(bx, bodyBottom + bodyH * 0.05, barZ), V(bx, bodyBottom + bodyH * 0.68, barZ), barR, barR, chromeM, 10));
+    }
+    for (const fz of [0.3, 0.6]) {
+      bodyG.add(cylBetween(V(-width * 0.32, bodyBottom + bodyH * fz, barZ), V(width * 0.32, bodyBottom + bodyH * fz, barZ), barR, barR, chromeM, 10));
+    }
+    for (const s of [1, -1]) {
+      bodyG.add(cylBetween(V(s * width * 0.32, bodyBottom + bodyH * 0.12, barZ), V(s * width * 0.32, bodyBottom + bodyH * 0.12, length * 0.47), barR * 0.9, barR * 0.9, chromeM, 8));
+    }
   }
 
   const wheels = [];
