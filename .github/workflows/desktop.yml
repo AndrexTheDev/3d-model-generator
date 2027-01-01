@@ -34,6 +34,11 @@ jobs:
       - name: Set up Rust (stable, MSVC)
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
       - name: Install desktop dependencies
         working-directory: desktop
         run: npm ci
