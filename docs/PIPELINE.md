@@ -748,3 +748,19 @@ simulated v7→v7upd update served by rewriting `sw.js` mid-test): banner
 appears on waiting update, accepting activates the new cache and reloads,
 banner stays hidden otherwise, zero console errors (8/8 checks).
 
+### 10.27 Agent batch profiles (2026-12-31)
+
+`tools/agent_generate.py` gained named **profiles** — curated default sets
+(generator/preset/animation/params/count/random/draco/thumbnail/publish)
+for repeatable headless batches: `knight`, `archmage`, `overlander`,
+`forest-spirit`, `creature-batch` (6 seeded random creatures), `game-ready`
+(low + Draco) and `smoke` (fast sword). `--list-profiles` prints them as
+JSON (no Blender needed); `--profile NAME` applies one. Precedence:
+explicit CLI flags > `--recipe` file > profile > built-in defaults
+(params merge in that order; randomization, when active, replaces params
+before `--set` applies). Unknown profiles return
+`{"status": "invalid_arguments", "profiles": [...]}` with exit 1. Profile
+params are validated against `recipes.PARAM_SPECS` in
+`tests/test_agent_generate.py` (every profile param must survive
+normalization), and CI smoke-tests `--profile knight --dry-run`.
+

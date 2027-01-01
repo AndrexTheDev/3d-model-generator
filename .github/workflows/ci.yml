@@ -35,6 +35,10 @@ jobs:
           python3 -m json.tool /tmp/agent-smoke.json > /dev/null
           grep -q '"status": "dry-run"' /tmp/agent-smoke.json
           echo "agent CLI dry-run OK"
+          python3 tools/agent_generate.py --profile knight --dry-run \
+            --out-dir /tmp/agent-prof > /tmp/agent-prof.json
+          grep -q '"outfit": "armor"' /tmp/agent-prof.json
+          echo "agent profile dry-run OK"
 
       - name: Check JavaScript syntax
         run: |

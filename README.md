@@ -209,6 +209,10 @@ python3 tools/agent_generate.py --dry-run --generator car --set bullbar=true
 python3 tools/agent_generate.py --list-generators
 python3 tools/agent_generate.py --describe character
 
+# named profiles (CLI flags override profile values)
+python3 tools/agent_generate.py --list-profiles
+python3 tools/agent_generate.py --profile knight --thumbnail --out-dir out/knight
+
 # batch: 4 seeded random creatures, published to the gallery
 python3 tools/agent_generate.py --generator creature --preset medium \
     --seed 100 --count 4 --random-params --publish
