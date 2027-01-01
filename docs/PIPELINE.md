@@ -531,3 +531,194 @@ validation, publishing) already run anywhere Python 3.10+ does.
 - glTF 2.0 specification (Khronos).
 - GitHub docs: Pages limits; Actions `GITHUB_TOKEN` event behaviour;
   fine-grained PAT repository permissions.
+
+### 10.16 MPFB2 first run green (2026-12-31)
+
+The experimental photoreal pipeline now runs end-to-end in CI (run
+`53042626967`, all steps green: install → build → strict-validate →
+upload). Getting there took a chain of fixes, each verified locally
+with pip-`bpy` 5.0.1 before hitting CI again:
+
+- **Blender 5.0 extensions API:** install via
+  `bpy.ops.extensions.package_install_files(filepath=…, repo="user_default",
+  enable_on_install=True, overwrite=True)` (plural namespace; writes the
+  user prefs so later `--python` runs see the add-on). In a *fresh* process
+  the extension is not auto-imported under pip-`bpy`, so the builder calls
+  `bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")`
+  before importing the services.
+- **Setup script** (`tools/setup_mpfb.sh`): builds the extension zip
+  deterministically from the pinned MPFB2 archive (manifest at zip root),
+  absolutizes `BLENDER_BIN` before `cd`, installs with the operator +
+  `save_userpref()`, probes in a fresh process *without* `--factory-startup`,
+  and emits `::error::` log tails on failure.
+- **Export hygiene** (`tools/mpfb_build_human.py`): MPFB's
+  `create_character_copy` leaves both the working character and the export
+  copy (plus two rigs) in the scene, and the factory `Cube`/`Camera`/`Light`
+  would export too. The builder now deletes everything outside the export
+  hierarchy, then saves/exports exactly one skinned character (53 joints,
+  ~26.8k tris at the default base mesh). The meta tail reads the surviving
+  export armature only (the working-rig reference would be dangling).
+- **Validator fix** (`tools/validate_glb.py`): the skin check previously
+  required `JOINTS_0`/`WEIGHTS_0` on *every* primitive in the file, which
+  false-positives on static meshes. It now checks only the meshes that a
+  node actually skins with that skin (regression tests in
+  `tests/test_validate_glb.py`).
+
+Known gaps (unchanged): hair/clothes/eyes are skipped because the
+MakeHuman *system-assets* pack is not wired (`LocationService` has no
+env-var override; the skin material falls back to a procedural Principled
+material), there are no animation clips yet (rest pose only), and the
+characters/figures are nude by default — the photoreal workflow is a
+technology preview, not a product path. Next photoreal steps: wire the
+system-assets pack (hair/eyes/clothes), add idle/walk pose baking, and
+publish the result into the gallery with a thumbnail.
+
+### 10.17 Agent introspection flags (2026-12-31)
+
+`tools/agent_generate.py` gained two pure-data modes that need **no Blender
+environment** (they run anywhere plain Python runs, exit 0):
+
+- `--list-generators` → JSON overview: every generator with its param count
+  and animation clips, plus the preset list.
+- `--describe <generator>` → the full machine-readable parameter spec
+  (name, type, min/max or enum values, default) plus presets and clips.
+  Unknown generators return `{"status": "invalid_arguments", ...}` with exit 1.
+
+This lets headless AI agents discover the schema before generating, instead
+of scraping `blender/recipes.py` or the website JS. Covered by
+`tests/test_agent_generate.py` (`TestIntrospection`).
+
+### 10.18 MPFB system assets wired (2026-12-31)
+
+The photoreal pipeline now dresses the human from the official MakeHuman
+system-assets pack (CC0, ~267 MB):
+`https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip`
+(mirror: `files1.makehumancommunity.org`). `tools/setup_mpfb.sh` downloads
+it (cached in CI under `.build/system-assets`), installs it with MPFB's own
+`AssetService.install_asset_pack_zip(..., "INSTALL")` into the MPFB user-data
+directory, and probes for `low-poly` eyes, `short01` hair, a casual suit and
+a skin `.mhmat` — failures are loud (`::error::` + log tail).
+
+`tools/mpfb_build_human.py` mappings were re-verified against the pack's
+published asset list:
+
+- **Eyes** `low-poly`/`high-poly`, **eyebrows** `eyebrow001`, **eyelashes**
+  `eyelashes01` now attach in addition to hair/clothes.
+- **Hair:** short/long/ponytail/bob/braid/afro exist in the pack;
+  `bun`→ponytail, `mohawk`→short03, `curly`→afro approximate (no such
+  assets in the CC0 pack).
+- **Outfits:** the pack ships gendered suits (`male_/female_casualsuit*`,
+  `*_elegantsuit01`, `female_sportsuit01`, `male_worksuit01`) and shoes
+  only — no robe/dress/armor. `formal/fantasy/armor/dress/rogue/mage` fall
+  back to the elegant suit; female variants are tried first (our human
+  blends the gender macro at 0.5 over a female-based basemesh, which can
+  cause minor clipping with gendered cuts).
+- **Skin:** the recipe skin tone is bucketed by luminance to the closest
+  `young_<african|asian|caucasian>_<female|male>.mhmat`; the procedural
+  Principled fallback remains if no pack skin is found.
+
+Two robustness fixes came out of the local dress rehearsal (pip-`bpy` +
+a locally staged copy of the same asset names): the exact-height scale is
+now **baked into the basemesh vertices before rigging/fitting** (object
+scale left rig and clothes behind — hair sat ~20 cm too low), and a
+**material guard** fills empty material slots on exported meshes (MPFB's
+export copy can drop the eye material, which strict validation rejects).
+
+Verified locally first (dressed build attaches skin/eyes/brows/lashes/
+hair/suit, one skin with 6 meshes, strict-valid; installer headless OK),
+then end-to-end in CI with the real 267 MB zip (photoreal run
+`53045060006`, all steps green; the applied-asset log lines are surfaced
+as workflow annotations: skin `young_caucasian_female`, eyes `low-poly`,
+brows/lashes, hair `short01`, clothes `female_casualsuit01`).
+
+### 10.19 MPFB idle clip baked (2026-12-31)
+
+The photoreal human now ships with a baked **idle** animation instead of a
+pure rest pose. `tools/mpfb_build_human.py` keys a subtle 2 s looping idle
+(30 fps, frames 1–61) onto the surviving export armature after cleanup:
+breathing pitch on spine/clavicles, gentle head/neck yaw-pitch drift and a
+slight arm sway, all ≤ ~2° and 2 s-periodic for a clean loop. Rotations are
+composed as small armature-space axis deltas onto each bone's rest
+orientation (`R_local = R_rest⁻¹ · Δ · R_rest`), so the result does not
+depend on guessing the rig's bone-local axes. Bone names are those of
+MPFB's `game_engine` rig; unknown/missing bones are skipped.
+
+The clip is selected by the recipe (`animation.clip`, default `idle`;
+`animation.fps` honored). Other clips (`walk`, `run`, …) are not baked
+yet — gait synthesis for the MH rig is a separate roadmap item; requesting
+one logs a warning and exports the rest pose. Verified locally: strict
+validation reports `animations: [{name: idle, duration: ~2.03 s}]` with no
+warnings; the baked action is also present in the saved `.blend`.
+
+### 10.20 Photoreal gallery publishing (2026-12-31)
+
+The photoreal workflow gained an opt-in `publish_to_gallery` input. When
+set, it copies `recipe.json` next to the build outputs, runs
+`tools/publish_model.py` (the same publisher as `generate.yml`), and pushes
+a `chore(models): publish photoreal human <id>` commit to the dispatched
+branch (`contents: write` is now declared for this manual-only workflow).
+To make gallery entries complete, the MPFB meta now carries a `slug` and an
+`output` block (`triangles`, `bones`, `animations`, `draco`) mirroring the
+Blender pipeline, so the published entry shows the same fields as
+procedural models. Verified locally against a scratch gallery root.
+
+### 10.21 Photoreal texture cap (2026-12-31)
+
+The first published photoreal GLB was 22.5 MB, of which 16.3 MB were the
+pack's embedded 2048px PNG textures — too heavy for the mobile-first
+gallery. The MPFB builder now downscales Blender images above
+`texture_max` (recipe param, default 1024 px, 0 disables) before
+saving/exporting, keeping the dressed human but trimming the payload.
+
+### 10.22 MPFB walk cycle baked (2026-12-31)
+
+The procedural clip baker now also produces a **walk** cycle: a 1 s
+in-place (treadmill) gait at 30 fps, two steps per loop. Legs swing from
+absolute forward/back angles (thigh ±0.55 rad); knees flex with a shaped
+swing-through curve (peak bend mid-swing, near-straight at contact);
+feet stay near-flat with toe-off; arms counter-swing against the
+same-side leg with a slight elbow bend; pelvis yaws/rolls a few degrees
+with a small vertical bob; spine keeps a slight forward lean while the
+head counter-stabilizes. Segment angles are keyed parent-relative
+(calf vs thigh, forearm vs upper arm), composed as armature-space deltas
+onto rest orientations like the idle (§10.19). Verified locally with
+side-view frame renders (heel strike / toe-off read correctly) and
+strict validation (`walk`, ~1.03 s).
+
+Known limits: in-place only (no root travel); the elegant suit's skirt
+clips at stride extremes — use pants outfits (casual) for walking;
+run/jump clips are not baked yet.
+
+### 10.23 MPFB run cycle baked (2026-12-31)
+
+Added a **run** clip to the procedural baker: 0.7 s cycle (two steps +
+flight phases) at 30 fps. Compared to walk (§10.22): thigh swing ±0.85 rad,
+knee flexion peaks ~1.5 rad in swing-through (heel kick) and is lower at
+contact, stronger toe-off flick, arm counter-swing ±0.65 rad with bent
+"runner's L" elbows (~1.05 rad), pelvis yaw/roll plus a twice-per-cycle
+vertical bob (flight), ~0.22 rad forward torso lean with head
+counter-stabilization. Verified locally with side-view renders at four
+cycle phases (stride, toe-off and flight read correctly) and strict
+validation (~0.73 s). Jump remains unimplemented.
+
+### 10.24 MPFB jump cycle + spine-lean sign correction (2026-12-31)
+
+Added a **jump** clip: 0.9 s in-place vertical jump built from smooth
+phase bumps — stand → crouch (hips/knees flex, torso folds forward,
+arms swing back) → launch (extension + plantarflexion, arms drive
+overhead) → airborne tuck → land/absorb → stand. The pelvis rides a
+vertical bone-offset curve (−0.30 m crouch … +0.30 m apex) so feet plant
+at crouch/land and clear the ground in flight. Verified locally with
+side-view renders (crouch and apex read correctly) and in CI (published
+`photoreal-jumper-*`, strict-valid locally). Note: the workflow's
+applied-assets annotations cap out around ten lines, so long builds may
+not surface the "baked clip" line there — the GLB/meta are ground truth.
+
+Reviewing those renders also caught a latent bug in walk/run: for the
+up-pointing spine bones, forward lean is a *positive* pitch around the
+armature X axis, but the specs applied the leg convention (negative).
+Walk's error was negligible (0.05 rad), run's lean was backwards
+(−0.22 rad). All spine/neck/head pitches in walk/run/jump are now
+signed consistently (lean +, gaze counter −), verified by re-renders.
+The runner gallery entry was re-published with the fix.
+

@@ -135,5 +135,44 @@ class TestMainDryRunAndEnv(unittest.TestCase):
         self.assertEqual(agent._effective_argv(["--generator", "car"]), ["--generator", "car"])
 
 
+
+class TestIntrospection(unittest.TestCase):
+    def test_list_generators(self):
+        code, payload = run_main(["--list-generators"])
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["status"], "ok")
+        names = [g["generator"] for g in payload["generators"]]
+        self.assertEqual(names, list(recipes.GENERATORS))
+        char = next(g for g in payload["generators"] if g["generator"] == "character")
+        self.assertIn("walk", char["clips"])
+        self.assertGreater(char["param_count"], 10)
+        self.assertEqual(payload["presets"], ["low", "medium", "high", "ultra"])
+
+    def test_describe_character(self):
+        code, payload = run_main(["--describe", "character"])
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["generator"], "character")
+        height = payload["params"]["height"]
+        self.assertEqual(height["type"], "float")
+        self.assertEqual((height["min"], height["max"]), (1.2, 2.2))
+        glasses = payload["params"]["glasses"]
+        self.assertEqual(glasses["type"], "enum")
+        self.assertIn("shades", glasses["values"])
+        self.assertIn("run", payload["clips"])
+
+    def test_doctor_report(self):
+        with mock.patch.dict(agent.os.environ, {}, clear=False):
+            code, payload = run_main(["--doctor"])
+        self.assertIn(payload["status"], ("ok", "environment_missing"))
+        self.assertIn("mode", payload["environment"])
+        self.assertIn("python", payload)
+        # exit code mirrors readiness: 0 when Blender can be driven, else 2
+        self.assertEqual(code, 0 if payload["environment"]["mode"] != "none" else 2)
+
+    def test_describe_unknown_generator(self):
+        code, payload = run_main(["--describe", "spaceship"])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "invalid_arguments")
+
 if __name__ == "__main__":
     unittest.main()

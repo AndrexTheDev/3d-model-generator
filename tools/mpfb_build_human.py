@@ -47,12 +47,220 @@ def clamp01(v):
     return max(0.0, min(1.0, float(v)))
 
 
+def _clip_pose(clip, t):
+    """Pose for a clip at time t (seconds).
+
+    Returns (rotations, locations): bone -> (yaw, pitch, roll) small
+    armature-space axis rotations in radians (yaw around +Z, pitch around
+    +X, roll around +Y), and bone -> pose-bone local location offset.
+    Bone names are those of MPFB's "game_engine" rig. The character faces
+    -Y, so a forward segment swing corresponds to a NEGATIVE pitch; the
+    walk spec below is written in absolute forward-swing angles and
+    converted to parent-relative pitch deltas (calf relative to thigh,
+    forearm relative to upper arm, ...), which is what pose bones key.
+    """
+    import math
+    rot = {}
+    loc = {}
+    if clip == "idle":
+        w = math.pi * t  # 2 s period
+
+        def s(phase=0.0):
+            return math.sin(w + phase)
+
+        rot = {
+            "spine_03": (0.0, 0.012 * s(), 0.0),        # chest breathing
+            "spine_02": (0.0, 0.008 * s(), 0.0),
+            "clavicle_l": (0.0, 0.006 * s(), 0.0),
+            "clavicle_r": (0.0, 0.006 * s(), 0.0),
+            "neck_01": (0.015 * s(0.7), 0.0, 0.0),
+            "head": (0.035 * s(0.7), 0.010 * s(1.3), 0.0),
+            "upperarm_l": (0.0, 0.015 * s(0.3), 0.0),
+            "upperarm_r": (0.0, 0.015 * s(0.3), 0.0),
+            "lowerarm_l": (0.0, 0.010 * s(0.8), 0.0),
+            "lowerarm_r": (0.0, 0.010 * s(0.8), 0.0),
+            "pelvis": (0.006 * s(), 0.0, 0.0),
+        }
+    elif clip == "run":
+        p = 2.0 * math.pi * t / 0.7  # 0.7 s cycle, two steps + flight phases
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, ph in (("l", p), ("r", p + math.pi)):
+            thigh = 0.85 * math.sin(ph)
+            swing = max(0.0, math.sin(ph + 1.1))             # swing-through window
+            bend = 0.25 + 1.30 * swing ** 2.2                # heel kick, backward+
+            calf_abs = thigh - bend
+            foot_abs = -0.15 + 0.35 * math.sin(ph + 2.8)     # toe-off / strike flick
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)
+            fwd(f"foot_{side}", foot_abs - calf_abs)
+            arm = -0.65 * math.sin(ph)                       # counter-swing, bigger
+            elbow = 1.05 + 0.25 * math.sin(ph + 0.4)         # runner's L arms
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)
+            fwd(f"clavicle_{side}", 0.05 * math.sin(ph + math.pi))
+        rot["pelvis"] = (0.10 * math.sin(p), 0.05, 0.06 * math.sin(p))
+        # flight: pelvis rises twice per cycle, dips at mid-stance
+        loc["pelvis"] = (0.0, 0.05 * (0.5 + 0.5 * math.sin(2 * p + 1.2)) - 0.015, 0.0)
+        rot["spine_02"] = (0.0, 0.22 + 0.03 * math.sin(2 * p), 0.0)  # forward lean
+        rot["spine_03"] = (0.0, 0.05 + 0.02 * math.sin(2 * p + 0.5), 0.0)
+        rot["neck_01"] = (-0.04 * math.sin(p), -0.10, 0.0)   # gaze forward vs lean
+        rot["head"] = (-0.05 * math.sin(p), -0.08, 0.0)
+    elif clip == "jump":
+        # 0.9 s in-place jump: stand -> crouch -> launch -> airborne tuck ->
+        # land/absorb -> stand. Phase bumps keep frame 1 == last frame.
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        crouch = bump(t, 0.02, 0.20, 0.30, 0.46)
+        launch = bump(t, 0.28, 0.37, 0.41, 0.50)
+        air = bump(t, 0.34, 0.46, 0.58, 0.70)
+        land = bump(t, 0.64, 0.74, 0.84, 0.90)
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, dt in (("l", 0.0), ("r", 0.03)):
+            tt = max(0.0, t - dt)
+            cr = bump(tt, 0.02, 0.20, 0.30, 0.46)
+            la = bump(tt, 0.28, 0.37, 0.41, 0.50)
+            ai = bump(tt, 0.34, 0.46, 0.58, 0.70)
+            ld = bump(tt, 0.64, 0.74, 0.84, 0.90)
+            thigh = 0.88 * cr - 0.35 * la + 0.55 * ai - 0.45 * ld
+            bend = 1.28 * cr + 0.10 * la + 0.95 * ai + 1.15 * ld
+            calf_abs = thigh - bend
+            foot_abs = 0.10 * cr - 0.95 * la - 0.35 * ai + 0.15 * ld
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)
+            fwd(f"foot_{side}", foot_abs - calf_abs)
+            arm = -0.50 * cr + 1.20 * la + 2.70 * ai + 0.50 * ld
+            elbow = 0.60 * cr + 0.15 * la + 0.25 * ai + 0.50 * ld
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)
+            fwd(f"clavicle_{side}", 0.10 * ai - 0.05 * cr)
+        pelvis_drop = -0.30 * crouch + 0.06 * launch + 0.30 * air - 0.20 * land
+        loc["pelvis"] = (0.0, pelvis_drop, 0.0)
+        rot["pelvis"] = (0.0, 0.12 * crouch - 0.04 * launch + 0.10 * air + 0.10 * land, 0.0)
+        spine = 0.35 * crouch - 0.08 * launch + 0.10 * air + 0.30 * land
+        rot["spine_02"] = (0.0, spine, 0.0)
+        rot["spine_03"] = (0.0, 0.4 * spine, 0.0)
+        rot["neck_01"] = (0.0, -0.35 * spine, 0.0)
+        rot["head"] = (0.0, -0.30 * spine, 0.0)
+    elif clip == "walk":
+        p = 2.0 * math.pi * t  # 1 s period, two steps
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, ph in (("l", p), ("r", p + math.pi)):
+            thigh = 0.55 * math.sin(ph)                      # absolute, forward+
+            swing = max(0.0, math.sin(ph + 0.9))             # swing-through window
+            bend = 0.12 + 0.55 * swing ** 1.5                # knee flexion, backward+
+            calf_abs = thigh - bend
+            foot_abs = -0.08 + 0.10 * math.sin(ph + 2.0)     # near-flat, toe wiggle
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)            # relative to thigh
+            fwd(f"foot_{side}", foot_abs - calf_abs)         # relative to calf
+            arm = -0.38 * math.sin(ph)                       # counter-swing
+            elbow = 0.22 + 0.08 * math.sin(ph + 0.5)         # forearm forward+
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)                   # relative to upper arm
+            fwd(f"clavicle_{side}", 0.03 * math.sin(ph + math.pi))
+        rot["pelvis"] = (0.07 * math.sin(p), 0.02, 0.045 * math.sin(p))
+        loc["pelvis"] = (0.0, 0.012 * (0.5 + 0.5 * math.sin(2 * p + 0.6)) - 0.002, 0.0)
+        rot["spine_02"] = (0.0, 0.05 + 0.02 * math.sin(2 * p), 0.0)
+        rot["spine_03"] = (0.0, 0.02 * math.sin(2 * p), 0.0)
+        rot["neck_01"] = (-0.03 * math.sin(p), -0.04, 0.0)
+        rot["head"] = (-0.04 * math.sin(p), -0.03, 0.0)
+    return rot, loc
+
+
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9}
+
+
+def _bake_clip(armature_obj, clip="idle", fps=30):
+    """Key a looping clip ("idle"/"walk") on the given armature.
+
+    Rotations are composed as small armature-space axis deltas onto each
+    bone's rest orientation (R_local = R_rest^-1 . D . R_rest), so the
+    result does not depend on guessing bone-local axes. All motion is
+    periodic with the clip duration, so frame 1 equals the last frame
+    (clean loop). Returns the action name.
+    """
+    import math
+    import bpy
+    from mathutils import Quaternion
+
+    duration = _CLIP_DURATIONS[clip]
+    last_frame = int(duration * fps) + 1
+    pose_bones = armature_obj.pose.bones
+
+    sample_rot, sample_loc = _clip_pose(clip, 0.0)
+    targets = {}
+    for name in set(sample_rot) | set(sample_loc):
+        pb = pose_bones.get(name)
+        if pb is None:
+            continue
+        if name in sample_rot:
+            pb.rotation_mode = "QUATERNION"
+        rest_inv = pb.bone.matrix_local.to_quaternion().inverted()
+        targets[name] = (pb, rest_inv)
+    if not targets:
+        raise RuntimeError("no known game_engine bones found on armature")
+
+    bpy.context.scene.render.fps = fps
+    step = max(1, fps // 6) if clip == "idle" else 2
+    frames = list(range(1, last_frame + 1, step))
+    if frames[-1] != last_frame:
+        frames.append(last_frame)
+    for frame in frames:
+        t = (frame - 1) / float(fps)
+        rot, loc = _clip_pose(clip, t)
+        for name, (pb, rest_inv) in targets.items():
+            if name in rot:
+                yaw, pitch, roll = rot[name]
+                dq = (Quaternion((0, 0, 1), yaw)
+                      @ Quaternion((1, 0, 0), pitch)
+                      @ Quaternion((0, 1, 0), roll))
+                pb.rotation_quaternion = rest_inv @ dq @ rest_inv.inverted()
+                pb.keyframe_insert("rotation_quaternion", frame=frame)
+            if name in loc:
+                pb.location = loc[name]
+                pb.keyframe_insert("location", frame=frame)
+
+    action = bpy.data.actions.get(clip)
+    if action is None and armature_obj.animation_data:
+        action = armature_obj.animation_data.action
+    if action is not None:
+        action.name = clip
+        if armature_obj.animation_data:
+            armature_obj.animation_data.action = action
+    return clip
+
 def main():
     parser = argparse.ArgumentParser(description="Build a human with MPFB2 from a recipe")
     parser.add_argument("--recipe", required=True)
     parser.add_argument("--output-dir", default="out")
     parser.add_argument("--file-name", default="model")
-    args, _ = parser.parse_known_args()
+    # Blender passes its own arguments before "--"; strip them (same
+    # pattern as blender/generate.py) or argparse treats our options as
+    # positionals and exits with code 2.
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    args, _ = parser.parse_known_args(argv)
 
     import bpy
 
@@ -60,19 +268,46 @@ def main():
         recipe = json.load(fh)
     params = recipe.get("params", {})
 
-    try:
-        HumanService = dynamic_import("mpfb.services.humanservice", "HumanService")
-        TargetService = dynamic_import("mpfb.services.targetservice", "TargetService")
-        AssetService = dynamic_import("mpfb.services.assetservice", "AssetService")
-        HumanObjectProperties = dynamic_import(
-            "mpfb.entities.objectproperties", "HumanObjectProperties"
+    def load_services():
+        return (
+            dynamic_import("mpfb.services.humanservice", "HumanService"),
+            dynamic_import("mpfb.services.targetservice", "TargetService"),
+            dynamic_import("mpfb.services.assetservice", "AssetService"),
+            dynamic_import("mpfb.entities.objectproperties", "HumanObjectProperties"),
+            dynamic_import("mpfb.services.locationservice", "LocationService"),
         )
-        LocationService = dynamic_import("mpfb.services.locationservice", "LocationService")
+
+    try:
+        (HumanService, TargetService, AssetService,
+         HumanObjectProperties, LocationService) = load_services()
     except ValueError as exc:
-        raise SystemExit(
-            "MPFB2 is not installed/enabled in this Blender. "
-            "Run tools/setup_mpfb.sh first (see docs/PIPELINE.md §10.9)."
-        ) from exc
+        # Installed but not registered/imported in this process (pip `bpy`
+        # module, or Blender launched with --factory-startup): enable the
+        # extension by module name so its services import, then retry.
+        enabled = False
+        for module_name in ("bl_ext.user_default.mpfb", "mpfb"):
+            try:
+                bpy.ops.preferences.addon_enable(module=module_name)
+                enabled = True
+                break
+            except Exception:
+                continue
+        if not enabled:
+            for candidate in ("bl_ext.user_default.mpfb.services.humanservice",
+                              "mpfb.services.humanservice"):
+                try:
+                    importlib.import_module(candidate)
+                    enabled = True
+                    break
+                except Exception:
+                    continue
+        if not enabled:
+            raise SystemExit(
+                "MPFB2 is not installed/enabled in this Blender. "
+                "Run tools/setup_mpfb.sh first (see docs/PIPELINE.md §10.9)."
+            ) from exc
+        (HumanService, TargetService, AssetService,
+         HumanObjectProperties, LocationService) = load_services()
 
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -108,10 +343,39 @@ def main():
     except Exception as exc:
         print(f"MPFB: detail targets skipped ({exc})")
 
+    # --- Exact height ----------------------------------------------------- #
+    # Bake the uniform height correction into the basemesh vertices BEFORE
+    # rigging and asset fitting. (Object-level scale on the human alone
+    # leaves rig/clothes/hair behind: observed hair displaced ~20 cm.)
+    from mathutils import Matrix, Vector
+    bpy.context.view_layer.update()
+    corners = [human.matrix_world @ Vector(c) for c in human.bound_box]
+    current_h = max(c.z for c in corners) - min(c.z for c in corners)
+    if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
+        s = height_m / current_h
+        human.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
+        bpy.context.view_layer.update()
+        print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
+
     # --- Skin ------------------------------------------------------------- #
     skin_hex = str(params.get("skin_color", "#c68863"))
+
+    def _skin_candidates(hexcol):
+        # Map the recipe's skin tone to the closest pack skin (.mhmat):
+        # young_<african|asian|caucasian>_<female|male>. Gender is blended
+        # (macro 0.5), so female variants are tried first.
+        try:
+            r, g, b = (int(hexcol[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+            lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        except Exception:
+            lum = 0.55
+        bucket = "african" if lum < 0.30 else ("asian" if lum < 0.48 else "caucasian")
+        return [f"young_{bucket}_female.mhmat", f"young_{bucket}_male.mhmat",
+                "young_caucasian_female.mhmat", "young_caucasian_male.mhmat",
+                "default.mhmat"]
+
     skin_applied = False
-    for skin_name in ("young_caucasian_female.mhmat", "young_male.mhmat", "default.mhmat"):
+    for skin_name in _skin_candidates(skin_hex):
         try:
             skin_path = AssetService.find_asset_absolute_path(skin_name, asset_subdir="skins")
         except Exception:
@@ -161,40 +425,47 @@ def main():
                 print(f"MPFB: {asset_type} {fname} failed ({exc})")
         print(f"MPFB: {asset_type} skipped (assets not found in {subdir}/)")
 
-    try_asset(["low-poly.mhclo"], "eyes", "Eyes")
+    try_asset(["low-poly.mhclo", "lowpoly.mhclo", "high-poly.mhclo"], "eyes", "Eyes")
+    try_asset(["eyebrow001.mhclo"], "eyebrows", "Eyebrows")
+    try_asset(["eyelashes01.mhclo"], "eyelashes", "Eyelashes")
     hair_style = str(params.get("hair_style", "short"))
+    # Filenames verified against the official CC0 system-assets pack
+    # (makehuman_system_assets_cc0.zip; see PIPELINE §10.18). The pack has
+    # no bun01/mohawk01/curly01, so those styles fall back to the closest
+    # available haircut.
     hair_map = {
         "short": ["short01.mhclo", "short02.mhclo"],
         "long": ["long01.mhclo"],
         "ponytail": ["ponytail01.mhclo"],
-        "bun": ["bun01.mhclo"],
-        "mohawk": ["mohawk01.mhclo"],
-        "curly": ["curly01.mhclo"],
+        "bob": ["bob01.mhclo", "bob02.mhclo"],
+        "braid": ["braid01.mhclo"],
+        "afro": ["afro01.mhclo"],
+        "bun": ["ponytail01.mhclo"],
+        "mohawk": ["short03.mhclo"],
+        "curly": ["afro01.mhclo", "bob02.mhclo"],
         "bald": [],
     }
     try_asset(hair_map.get(hair_style, []), "hair", "Hair")
+    # The CC0 pack ships gendered suits and shoes only (no robe, dress or
+    # armor). fancy/armor/dress/rogue/mage/scifi therefore fall back to the
+    # closest suit. Our human blends gender=0.5 over a female-based
+    # basemesh, so female variants are tried first.
+    _elegant = ["female_elegantsuit01.mhclo", "male_elegantsuit01.mhclo"]
     outfit_assets = {
-        "casual": ["casualsuit01.mhclo"],
-        "sport": ["sport01.mhclo"],
-        "formal": ["suit01.mhclo", "blazer01.mhclo"],
-        "fantasy": ["robe01.mhclo"],
-        "armor": ["armour01.mhclo", "armor01.mhclo"],
-        "dress": ["dress01.mhclo"],
-        "scifi": ["scifi01.mhclo"],
-        "rogue": ["robe01.mhclo", "cloak01.mhclo"],
-        "mage": ["robe01.mhclo"],
+        "casual": ["female_casualsuit01.mhclo", "male_casualsuit01.mhclo",
+                   "female_casualsuit02.mhclo", "male_casualsuit02.mhclo"],
+        "sport": ["female_sportsuit01.mhclo", "male_casualsuit02.mhclo"],
+        "formal": list(_elegant),
+        "work": ["male_worksuit01.mhclo", "female_casualsuit02.mhclo"],
+        "fantasy": list(_elegant),
+        "armor": list(_elegant),
+        "dress": list(_elegant),
+        "scifi": ["male_casualsuit03.mhclo", "female_casualsuit02.mhclo"],
+        "rogue": list(_elegant),
+        "mage": list(_elegant),
     }
     try_asset(outfit_assets.get(str(params.get("outfit", "casual")), []), "clothes", "Clothes")
 
-    # --- Exact height: scale the whole character to the recipe height ----- #
-    bpy.context.view_layer.update()
-    corners = [human.matrix_world @ __import__("mathutils").Vector(c) for c in human.bound_box]
-    current_h = max(c.z for c in corners) - min(c.z for c in corners)
-    if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
-        s = height_m / current_h
-        human.scale = (human.scale.x * s, human.scale.y * s, human.scale.z * s)
-        bpy.context.view_layer.update()
-        print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
 
     # --- Export ------------------------------------------------------------ #
     export_root = human
@@ -211,34 +482,168 @@ def main():
     except Exception as exc:
         print(f"MPFB: export-copy/bake skipped ({exc}); exporting the working character")
 
+    # Clean the scene down to the export hierarchy before saving/exporting:
+    # 1) drop proxy/helper meshes and weightless skinned meshes (they would
+    #    export as glTF skins whose primitives lack JOINTS_0/WEIGHTS_0);
+    # 2) delete everything else outside the export copy (factory Cube/
+    #    Camera/Light and the working character + rig) so the GLB holds
+    #    exactly one skinned character.
+    removed = []
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH" or obj == export_basemesh:
+            continue
+        arm_mods = [m for m in obj.modifiers if m.type == "ARMATURE"]
+        if "proxy" in obj.name.lower() or (arm_mods and len(obj.vertex_groups) == 0):
+            removed.append(obj.name)
+            bpy.data.objects.remove(obj, do_unlink=True)
+    keep_names = set()
+    roots = []
+    if export_basemesh is not None:
+        roots.append(export_basemesh)
+        for m in export_basemesh.modifiers:
+            if m.type == "ARMATURE" and m.object:
+                roots.append(m.object)
+    if export_root is not None and hasattr(export_root, "children"):
+        roots.append(export_root)
+    elif export_root is not None:
+        roots.extend(list(export_root.objects))
+
+    def _collect(o):
+        keep_names.add(o.name)
+        for c in o.children:
+            _collect(c)
+
+    for r in roots:
+        _collect(r)
+    if export_basemesh is not None and keep_names:
+        for obj in list(bpy.data.objects):
+            if obj.name not in keep_names:
+                removed.append(obj.name)
+                bpy.data.objects.remove(obj, do_unlink=True)
+    if removed:
+        print(f"MPFB: removed non-export objects: {removed}")
+
+    # Guarantee every exported mesh has a material on every slot: strict
+    # glTF validation requires a material per primitive, and MPFB's export
+    # copy can drop a slot (observed for the eyes mesh). Fill gaps with one
+    # shared neutral fallback instead of failing validation.
+    fallback_mat = None
+    for obj in bpy.data.objects:
+        if obj.type != "MESH":
+            continue
+        slots = obj.data.materials
+        needs = len(slots) == 0 or any(m is None for m in slots)
+        if not needs:
+            continue
+        if fallback_mat is None:
+            fallback_mat = bpy.data.materials.new("ModelForgeFallback")
+            fallback_mat.use_nodes = True
+            bsdf = fallback_mat.node_tree.nodes.get("Principled BSDF")
+            if bsdf:
+                bsdf.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1.0)
+                bsdf.inputs["Roughness"].default_value = 0.6
+        if len(slots) == 0:
+            slots.append(fallback_mat)
+        else:
+            for i, m in enumerate(slots):
+                if m is None:
+                    slots[i] = fallback_mat
+        print(f"MPFB: material fallback assigned to {obj.name}")
+
+    # --- Texture size cap ------------------------------------------------- #
+    # Pack textures are large PNGs; embedded verbatim they dominate the GLB
+    # (~16 MB of images observed). Downscale Blender images above the cap
+    # (recipe param texture_max, 0 disables) so exports stay light.
+    try:
+        tex_max = int(params.get("texture_max", 1024))
+    except Exception:
+        tex_max = 1024
+    if tex_max > 0:
+        for img in bpy.data.images:
+            try:
+                w, h = img.size
+                m = max(w, h)
+                if m > tex_max:
+                    s = tex_max / float(m)
+                    img.scale(max(1, int(w * s)), max(1, int(h * s)))
+                    print(f"MPFB: texture {img.name} {w}x{h} -> {img.size[0]}x{img.size[1]}")
+            except Exception as exc:
+                print(f"MPFB: texture scale skipped for {img.name} ({exc})")
+
+    # --- Idle clip -------------------------------------------------------- #
+    # Bake a subtle looping idle onto the surviving export armature. (The
+    # working rig was deleted by the cleanup above; only the export rig
+    # remains in the scene.)
+    baked_clip = None
+    clip = "idle"
+    anim_cfg = recipe.get("animation")
+    if isinstance(anim_cfg, dict):
+        clip = str(anim_cfg.get("clip", clip))
+    elif isinstance(anim_cfg, str) and anim_cfg:
+        clip = anim_cfg
+    param_clip = params.get("animation")
+    if isinstance(param_clip, str) and param_clip:
+        clip = param_clip
+    fps = 30
+    if isinstance(anim_cfg, dict):
+        try:
+            fps = int(anim_cfg.get("fps", 30))
+        except Exception:
+            fps = 30
+    export_armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    baked_duration = 0.0
+    if export_armature is not None and clip in _CLIP_DURATIONS:
+        try:
+            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps)
+            baked_duration = _CLIP_DURATIONS[clip]
+            print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
+        except Exception as exc:
+            print(f"MPFB: clip bake skipped ({exc})")
+    elif clip not in _CLIP_DURATIONS:
+        print(f"MPFB: clip {clip!r} not supported for MPFB rigs yet; exporting rest pose")
+
     blend_path = os.path.join(args.output_dir, f"{args.file_name}.blend")
     glb_path = os.path.join(args.output_dir, f"{args.file_name}.glb")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB",
                               export_apply=True, export_yup=True)
 
-    armature = rig if rig and rig.type == "ARMATURE" else next(
-        (o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    # NB: `rig` (the working armature) was deleted by the cleanup above;
+    # touching it now would raise ReferenceError. The export armature is
+    # the only armature left in the scene.
+    armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     bones = [b.name for b in armature.data.bones] if armature else []
     triangles = 0
     for ob in bpy.data.objects:
         if ob.type == "MESH":
             ob.data.calc_loop_triangles()
             triangles += len(ob.data.loop_triangles)
+    import re as _re
+    slug = _re.sub(r"[^a-z0-9]+", "-", str(recipe.get("name", "Photoreal Human")).lower()).strip("-") or "photoreal-human"
     meta = {
         "generator": "character-mpfb",
+        "slug": slug,
         "name": recipe.get("name", "MPFB Human"),
         "preset": recipe.get("preset", "photoreal"),
         "seed": recipe.get("seed"),
         "triangles": triangles,
         "bones": bones,
-        "animations": [],
+        "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged rest-pose human from MPFB2; clip retargeting not wired yet (see PIPELINE §10.9).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump clips baked procedurally (see PIPELINE §10.9/§10.19/§10.22-10.24).",
+        # Mirror of the Blender pipeline's meta "output" block so that
+        # tools/publish_model.py builds a complete gallery entry.
+        "output": {
+            "triangles": triangles,
+            "bones": bones,
+            "animations": ([{"name": baked_clip, "duration_seconds": baked_duration}]
+                           if baked_clip else []),
+            "draco": False,
+        },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2)
-    print(f"MPFB_BUILD_OK glb={glb_path} triangles={triangles} bones={len(bones)}")
+    print(f"MPFB_BUILD_OK glb={glb_path} triangles={triangles} bones={len(bones)} animations={[baked_clip] if baked_clip else []}")
 
 
 if __name__ == "__main__":

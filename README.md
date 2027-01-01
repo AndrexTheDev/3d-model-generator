@@ -205,6 +205,10 @@ python3 tools/agent_generate.py --generator character --preset medium \
 # recipe-only check (no Blender needed), machine-readable result
 python3 tools/agent_generate.py --dry-run --generator car --set bullbar=true
 
+# discover the schema first (no Blender needed, pure JSON introspection)
+python3 tools/agent_generate.py --list-generators
+python3 tools/agent_generate.py --describe character
+
 # batch: 4 seeded random creatures, published to the gallery
 python3 tools/agent_generate.py --generator creature --preset medium \
     --seed 100 --count 4 --random-params --publish
@@ -213,7 +217,7 @@ python3 tools/agent_generate.py --generator creature --preset medium \
 Progress goes to stderr; stdout is a single JSON object
 (`status`/`environment`/`results[]`), and exit codes are `0` ok,
 `1` generation/validation failure, `2` no Blender found. Full contract
-and design notes: `docs/PIPELINE.md` §10.15.
+and design notes: `docs/PIPELINE.md` §10.15/§10.17.
 
 ## Repository layout
 
@@ -256,8 +260,9 @@ tests/                 unit tests (recipes, GLB validator, publisher, schema/web
 
 Deliberately **not** used: paid model generators (per-model API fees),
 Mixamo (account-bound, no-redistribution terms), GPU render farms. The
-optional MPFB2/MakeHuman character backend (GPL code, CC0 core assets) is
-evaluated as a future, opt-in enhancer — see `docs/PIPELINE.md` — it is not a
+optional MPFB2/MakeHuman character backend (GPL code, CC0 core assets) is an
+opt-in enhancer — its first CI run is green since 2026-12-31 (install → build
+→ strict-validate → artifact, see `docs/PIPELINE.md` §10.16) — it is not a
 runtime dependency, so builds stay reproducible and asset-free.
 
 ---
@@ -282,7 +287,9 @@ runtime dependency, so builds stay reproducible and asset-free.
   build; it is no longer required to get a usable model.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
-  MPFB2 is the roadmap item documented in `docs/PIPELINE.md`.
+  the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
+  `docs/PIPELINE.md` §10.9–10.16) produces a rigged MakeHuman base mesh —
+  hair/eyes/clothes assets and animation clips are not wired yet.
 - CI proves the GLB is structurally valid; it does not render thumbnails
   (free runners have no GPU). Use the gallery’s 3D view — or
   `tools/render_preview.py` locally — for visual checks.

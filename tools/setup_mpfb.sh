@@ -6,8 +6,14 @@
 # addon ("package does not name an extension"). The pip `bpy` module has
 # no extension operators at all, so this only works with the official
 # Blender binary — i.e. in GitHub Actions (see .github/workflows/photoreal.yml)
-# or a local Blender install. It is NOT verified by our local test suite;
-# failures are loud (set -euo pipefail + a probe import at the end).
+# or a local Blender install.
+#
+# Approach (hardened after the first CI run): package the extension by
+# hand (deterministic zip layout), install+enable via the Python
+# operator with preferences saved, then probe in a fresh Blender process
+# launched the same way the build step launches it (user preferences
+# loaded, so the enabled extension is imported at startup). Failures
+# print the captured log tail as a GitHub Actions ::error:: annotation.
 #
 # Usage:  BLENDER_BIN=/path/to/blender bash tools/setup_mpfb.sh
 # Optional env:
@@ -16,12 +22,24 @@
 set -euo pipefail
 
 BLENDER_BIN="${BLENDER_BIN:?Set BLENDER_BIN to the blender executable}"
+# Absolutize: the script cd's into the scratch dir, which would break a
+# relative BLENDER_BIN such as ".build/blender/blender" (exit 127).
+BLENDER_BIN="$(cd "$(dirname "$BLENDER_BIN")" && pwd)/$(basename "$BLENDER_BIN")"
+test -x "$BLENDER_BIN"
 MPFB2_REF="${MPFB2_REF:-894957c40086d0751655c05fd75554014d186503}"
 MPFB_WORK="${MPFB_WORK:-.build/mpfb}"
 REPO="https://github.com/makehumancommunity/mpfb2"
 
 mkdir -p "$MPFB_WORK"
 cd "$MPFB_WORK"
+WORK_ABS="$PWD"
+
+fail_with() {  # $1 = label, $2 = log file
+  local msg
+  msg=$(tail -c 1200 "$2" | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+  echo "::error::${1} failed. Log tail: ${msg}"
+  exit 1
+}
 
 if [ ! -d mpfb2 ]; then
   echo "Downloading MPFB2 @ ${MPFB2_REF} ..."
@@ -32,36 +50,42 @@ if [ ! -d mpfb2 ]; then
   rm -rf mpfb2-src mpfb2.zip
 fi
 
-# Build the extension package with Blender's own tooling. The CLI form has
-# varied between Blender versions, so try the documented invocation first
-# and fall back to zipping the extension dir by hand (contents at zip root,
-# which is the layout `extension install` expects).
-EXT_ZIP="mpfb-extension.zip"
+# Package manually: extension contents at zip root (blender_manifest.toml
+# at the top), which is the layout the installer expects. The
+# `blender --command extension build` CLI form varies across versions,
+# so we do not rely on it.
+EXT_ZIP="$WORK_ABS/mpfb-extension.zip"
 rm -f "$EXT_ZIP"
-if ! (cd mpfb2/src/mpfb && "$BLENDER_BIN" --command extension build --output-file "$OLDPWD/$EXT_ZIP" 2>/dev/null) \
-   || [ ! -s "$EXT_ZIP" ]; then
-  echo "blender extension build unavailable in this form; packaging manually ..."
-  (cd mpfb2/src/mpfb && python3 -c "
-import zipfile, pathlib
-with zipfile.ZipFile('$OLDPWD/$EXT_ZIP', 'w', zipfile.ZIP_DEFLATED) as z:
-    for p in pathlib.Path('.').rglob('*'):
+MPFB_ZIP="$EXT_ZIP" python3 - <<'PYEOF'
+import os, pathlib, zipfile
+src = pathlib.Path("mpfb2/src/mpfb")
+with zipfile.ZipFile(os.environ["MPFB_ZIP"], "w", zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(src.rglob("*")):
         if p.is_file():
-            z.write(p, p.as_posix())
-")
-fi
+            z.write(p, p.relative_to(src).as_posix())
+print("extension zip written")
+PYEOF
 test -s "$EXT_ZIP"
 
-# Install + enable. `extension install` form also varies; try both the
-# --command form and a plain install-files run, then probe.
-if ! "$BLENDER_BIN" --command extension install --filepath "$PWD/$EXT_ZIP" --enable 2>/dev/null; then
-  "$BLENDER_BIN" -b --factory-startup --python-expr "
-import bpy
-bpy.ops.extension.package_install_files(filepath='$PWD/$EXT_ZIP', enable=True)
-" || true
-fi
+# Install + enable via the Python operator; save preferences so later
+# Blender invocations in this job load the extension at startup.
+# (No --factory-startup: that would discard the enabled state.)
+EXT_ZIP="$EXT_ZIP" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os
+fp = os.environ['EXT_ZIP']
+try:
+    bpy.ops.extensions.package_install_files(filepath=fp, repo='user_default', enable_on_install=True, overwrite=True)
+except Exception:
+    bpy.ops.extensions.package_install_files(filepath=fp, enable_on_install=True, overwrite=True)
+bpy.ops.wm.save_userpref()
+print('MPFB_INSTALL_OK')
+" > install.log 2>&1 || fail_with "MPFB2 install" install.log
+grep -q MPFB_INSTALL_OK install.log || fail_with "MPFB2 install (marker missing)" install.log
 
-# Probe: the dynamic-import quirk from MPFB's script_samples must resolve.
-"$BLENDER_BIN" -b --factory-startup --python-expr "
+# Probe in a fresh process launched like the build step (user preferences
+# loaded -> enabled extension imported at startup). The build script
+# relies on this via its dynamic_import() suffix search.
+"$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
 import importlib, sys
 found = None
 for name in list(sys.modules):
@@ -70,5 +94,86 @@ for name in list(sys.modules):
         break
 assert found is not None and hasattr(found, 'HumanService'), 'MPFB2 HumanService not importable'
 print('MPFB_PROBE_OK', found.__name__)
-"
+" > probe.log 2>&1 || fail_with "MPFB2 probe" probe.log
+grep -q MPFB_PROBE_OK probe.log || fail_with "MPFB2 probe (marker missing)" probe.log
+
+# --- System assets pack (official CC0 zip, ~267 MB) ----------------------- #
+# Hair/eyes/clothes/skins live in the MakeHuman system-assets pack, which
+# MPFB installs into its user-data directory (LocationService user data).
+# We use MPFB's own installer (AssetService.install_asset_pack_zip) and
+# probe the result, so a bad download/layout fails loudly here instead of
+# silently producing a nude mannequin in the build step.
+# Optional env:
+#   MPFB_SYSTEM_ASSETS_ZIP   use this local zip instead of downloading
+#   MPFB_SKIP_SYSTEM_ASSETS=1  skip entirely (build will warn per asset)
+ASSETS_MIRROR1="https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+ASSETS_MIRROR2="https://files1.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+ASSETS_DIR="$(cd "$WORK_ABS/.." && pwd)/system-assets"
+ASSETS_ZIP="$ASSETS_DIR/makehuman_system_assets_cc0.zip"
+ASSETS_ZIP_ABS=""
+mkdir -p "$ASSETS_DIR"
+
+if [ "${MPFB_SKIP_SYSTEM_ASSETS:-0}" = "1" ]; then
+  echo "::warning::MPFB_SKIP_SYSTEM_ASSETS=1 - skipping system assets (hair/clothes/eyes unavailable)"
+elif [ -n "${MPFB_SYSTEM_ASSETS_ZIP:-}" ]; then
+  ASSETS_ZIP_ABS="$(cd "$(dirname "$MPFB_SYSTEM_ASSETS_ZIP")" && pwd)/$(basename "$MPFB_SYSTEM_ASSETS_ZIP")"
+  if [ ! -f "$ASSETS_ZIP_ABS" ]; then
+    echo "::error::MPFB_SYSTEM_ASSETS_ZIP not found: $ASSETS_ZIP_ABS"
+    exit 1
+  fi
+  echo "Using local system assets zip: $ASSETS_ZIP_ABS"
+elif [ -s "$ASSETS_ZIP" ]; then
+  ASSETS_ZIP_ABS="$ASSETS_ZIP"
+  echo "Using cached system assets zip: $ASSETS_ZIP_ABS"
+else
+  echo "Downloading MakeHuman system assets (CC0, ~267 MB) ..."
+  if curl -fsSL --retry 3 --connect-timeout 30 -o "$ASSETS_ZIP.tmp" "$ASSETS_MIRROR1"; then
+    mv "$ASSETS_ZIP.tmp" "$ASSETS_ZIP"
+  else
+    echo "::warning::system assets mirror1 failed, trying mirror2 ..."
+    if ! curl -fsSL --retry 3 --connect-timeout 30 -o "$ASSETS_ZIP.tmp" "$ASSETS_MIRROR2"; then
+      echo "::error::MakeHuman system assets download failed (both mirrors)"
+      exit 1
+    fi
+    mv "$ASSETS_ZIP.tmp" "$ASSETS_ZIP"
+  fi
+  ASSETS_ZIP_ABS="$ASSETS_ZIP"
+  ls -lh "$ASSETS_ZIP_ABS"
+fi
+
+if [ "${MPFB_SKIP_SYSTEM_ASSETS:-0}" != "1" ]; then
+  ASSETS_ZIP_ABS="$ASSETS_ZIP_ABS" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os, importlib, sys
+zip_path = os.environ['ASSETS_ZIP_ABS']
+try:
+    bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
+except Exception:
+    pass
+mod = None
+for name in list(sys.modules):
+    if name.endswith('mpfb.services.assetservice'):
+        mod = importlib.import_module(name)
+        break
+if mod is None:
+    mod = importlib.import_module('bl_ext.user_default.mpfb.services.assetservice')
+AssetService = mod.AssetService
+loc = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.locationservice')
+LocationService = loc.LocationService
+target = LocationService.get_user_data()
+ok, err, fixed, details = AssetService.install_asset_pack_zip(zip_path, target, 'INSTALL')
+print('ASSETS_INSTALL', ok, err, fixed, details)
+print('ASSETS_TARGET', target)
+installed, modern = AssetService.check_if_modern_makehuman_system_assets_installed()
+print('ASSETS_PACK_CHECK', installed, modern)
+for frag, sub in [('low-poly.mhclo', 'eyes'), ('short01.mhclo', 'hair'),
+                  ('female_casualsuit01.mhclo', 'clothes'),
+                  ('young_caucasian_female.mhmat', 'skins')]:
+    print('ASSET_PROBE', frag, AssetService.find_asset_absolute_path(frag, asset_subdir=sub))
+print('ASSETS_INSTALL_OK')
+" > assets.log 2>&1 || fail_with "system assets install" assets.log
+  grep -q ASSETS_INSTALL_OK assets.log || fail_with "system assets install (marker missing)" assets.log
+  grep -E "ASSETS_INSTALL |ASSETS_PACK_CHECK|ASSET_PROBE" assets.log || true
+  echo "setup_mpfb: system assets installed"
+fi
+
 echo "setup_mpfb: MPFB2 installed into $BLENDER_BIN"

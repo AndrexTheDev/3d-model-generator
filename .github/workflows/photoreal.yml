@@ -4,26 +4,43 @@ name: Generate photoreal human (MPFB2, experimental)
 # our parametric generator. Deliberately separate from generate.yml so the
 # default pipeline stays asset-free and unaffected.
 #
-# STATUS: experimental and not yet exercised in CI (the pip `bpy` module used
-# locally cannot install Blender extensions). The first manual run is the
-# test — failures will be loud (setup_mpfb.sh probes the import). See
-# docs/PIPELINE.md §10.9 for the design and limitations (rest pose; our
-# animation clips are not retargeted to the GameEngine rig yet).
+# STATUS: first CI run GREEN (2026-12-31; install -> build -> strict
+# validate -> thumbnail -> artifact, run 53042795220). Still experimental:
+# rest pose only, hair/eyes/clothes need the MakeHuman system-assets pack
+# (not wired yet), and our animation clips are not retargeted to the
+# GameEngine rig. See docs/PIPELINE.md §10.9 (design) and §10.16 (first run).
 
 on:
   workflow_dispatch:
     inputs:
-      recipe_json:
-        description: "Recipe JSON (character generator fields are mapped to MPFB targets)"
+      name:
+        description: "Human display name"
         required: false
-        default: '{"name":"Photoreal Human","generator":"character","preset":"photoreal","seed":7,"params":{"height":1.75,"weight":0.5,"muscle":0.45,"skin_color":"#c68863","hair_style":"short","outfit":"casual"}}'
+        default: "Photoreal Human"
+      seed:
+        description: "Random seed"
+        required: false
+        default: "7"
+      height:
+        description: "Body height in meters (1.2-2.2)"
+        required: false
+        default: "1.75"
+      recipe_json:
+        description: "Optional full recipe JSON; overrides name/seed/height when set"
+        required: false
+        default: ""
+      publish_to_gallery:
+        description: "Publish the result into the website gallery (docs/models)"
+        type: boolean
+        required: false
+        default: false
       blender_version:
         description: "Blender version (linux-x64 portable build)"
         required: false
         default: "5.0.1"
 
 permissions:
-  contents: read
+  contents: write  # write is only exercised when publish_to_gallery is set
 
 jobs:
   build:
@@ -38,6 +55,12 @@ jobs:
         with:
           path: .build/blender
           key: blender-${{ inputs.blender_version }}-linux-x64-v1
+
+      - name: Cache MPFB system assets (official CC0 zip, ~267 MB)
+        uses: actions/cache@v4
+        with:
+          path: .build/system-assets
+          key: mpfb-system-assets-cc0-v1
 
       - name: Download Blender (official portable build, checksum-verified)
         if: steps.cache-blender.outputs.cache-hit != 'true'
@@ -58,34 +81,111 @@ jobs:
       - name: Locate Blender binary
         run: |
           set -euo pipefail
-          BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
+          BLENDER_BIN="$(pwd)/$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
           test -n "$BLENDER_BIN"
           echo "BLENDER_BIN=$BLENDER_BIN" >> "$GITHUB_ENV"
 
       - name: Write recipe
         env:
           RECIPE_JSON: ${{ inputs.recipe_json }}
+          HUMAN_NAME: ${{ inputs.name }}
+          HUMAN_SEED: ${{ inputs.seed }}
+          HUMAN_HEIGHT: ${{ inputs.height }}
         run: |
           set -euo pipefail
-          printf '%s' "$RECIPE_JSON" > recipe.json
+          if [ -n "$RECIPE_JSON" ]; then
+            printf '%s' "$RECIPE_JSON" > recipe.json
+          else
+            python3 - <<'PYEOF'
+          import json, os
+          try:
+              seed = int(os.environ.get("HUMAN_SEED") or 7)
+          except ValueError:
+              seed = 7
+          try:
+              height = min(2.2, max(1.2, float(os.environ.get("HUMAN_HEIGHT") or 1.75)))
+          except ValueError:
+              height = 1.75
+          recipe = {
+              "name": os.environ.get("HUMAN_NAME") or "Photoreal Human",
+              "generator": "character", "preset": "photoreal", "seed": seed,
+              "params": {"height": height, "weight": 0.5, "muscle": 0.45,
+                         "skin_color": "#c68863", "hair_style": "short",
+                         "outfit": "casual"},
+          }
+          with open("recipe.json", "w", encoding="utf-8") as fh:
+              json.dump(recipe, fh, indent=2)
+          print("recipe.json written from workflow inputs:", recipe["name"], "seed", seed, "height", height)
+          PYEOF
+          fi
           python3 -m json.tool recipe.json > /dev/null
+          cat recipe.json
 
       - name: Install MPFB2 (pinned extension)
         run: bash tools/setup_mpfb.sh
 
       - name: Build human with MPFB2
+        # No --factory-startup: MPFB2 was enabled into the user preferences
+        # by setup_mpfb.sh and must be imported at Blender startup.
         run: |
           set -euo pipefail
-          "$BLENDER_BIN" -b --factory-startup \
+          if ! "$BLENDER_BIN" -b \
             --python-exit-code 1 --python tools/mpfb_build_human.py -- \
-            --recipe recipe.json --output-dir out
+            --recipe recipe.json --output-dir out > build.log 2>&1; then
+            MSG=$(tail -c 3000 build.log | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+            echo "::error::MPFB human build failed. Log tail: ${MSG}"
+            tail -40 build.log
+            exit 1
+          fi
           ls -lh out
+
+      - name: Report applied assets
+        # Surface which assets the build attached (visible in annotations
+        # even when logs cannot be fetched): skin/eyes/hair/clothes lines.
+        run: |
+          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin|baked clip|texture|clip bake skipped)|MPFB_BUILD_OK" build.log \
+            | sed 's/%/%25/g' \
+            | while IFS= read -r line; do echo "::warning::${line}"; done || true
 
       - name: Validate GLB
         run: |
           set -euo pipefail
           GLB_FILE="$(ls out/*.glb | head -n 1)"
-          python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
+          if ! python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json > validate.log 2>&1; then
+            MSG=$(tail -c 3000 out/validation.json | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+            echo "::error::GLB validation failed. Validator: ${MSG}"
+            cat out/validation.json
+            exit 1
+          fi
+
+      - name: Render thumbnail
+        run: |
+          set -euo pipefail
+          BLEND_FILE="$(ls out/*.blend | head -n 1)"
+          "$BLENDER_BIN" -b --factory-startup \
+            --python-exit-code 1 --python tools/render_preview.py -- \
+            --blend "$BLEND_FILE" --output out/thumbnail.jpg \
+            --frame 1 --angle three-quarter --samples 16 --size 480
+          ls -lh out/thumbnail.jpg
+
+      - name: Publish to gallery
+        if: ${{ inputs.publish_to_gallery }}
+        run: |
+          set -euo pipefail
+          cp recipe.json out/model.recipe.json
+          python3 tools/publish_model.py --input-dir out --repo-root . | tee .build/publish.txt
+          MODEL_ID="$(grep -o 'id=[^ ]*' .build/publish.txt | cut -d= -f2)"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/models
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish."
+          else
+            git commit -m "chore(models): publish photoreal human ${MODEL_ID}"
+            # actions/checkout leaves a detached HEAD, so push explicitly.
+            git push origin "HEAD:${{ github.ref_name }}"
+            echo "published=${MODEL_ID}"
+          fi
 
       - name: Upload model artifact
         uses: actions/upload-artifact@v4
