@@ -295,7 +295,8 @@ runtime dependency, so builds stay reproducible and asset-free.
   `docs/PIPELINE.md` §10.9–10.31) produces a dressed, rigged MakeHuman
   character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
   dance/talk clips, optional root motion, and facial-expression morph
-  targets (smile/sad/angry/surprised).
+  targets (smile/sad/angry/surprised; optional ARKit faceunits01 pack
+  adds all 52 channels incl. brow/eye mesh follow).
 - CI proves the GLB is structurally valid; it does not render thumbnails
   (free runners have no GPU). Use the gallery’s 3D view — or
   `tools/render_preview.py` locally — for visual checks.

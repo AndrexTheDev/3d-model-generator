@@ -850,3 +850,40 @@ clips (idle/walk/run/jump/wave/sit/dance/talk) and grows from 17 to
 in place. The older neutral `photoreal-human-22374d49` idle entry
 (predates shoes/gender-order) stays as-is.
 
+### 10.33 Refreshed neutral idle in gallery (2026-12-31)
+
+Republished the neutral idle with the current builder (run
+53149584081) as `photoreal-human-dfe5025c` — casual suit incl. pack
+shoes (§10.30) — and removed the superseded `photoreal-human-22374d49`
+entry (directory + index row). Gallery count unchanged by the swap.
+
+### 10.34 ARKit faceunits01 morphs (2026-12-31)
+
+The recipe param `arkit_faceunits` (workflow input `faceunits` in
+`photoreal.yml`) loads the 52 ARKit face-unit channels from the
+official faceunits01 functional pack
+(`https://files.makehumancommunity.org/functional/faceunits01.zip`,
+mirror on files1; SHA-256 `d113107b…ce7146`, CC0). `setup_mpfb.sh`
+downloads (cached in `.build/faceunits01`), checksum-verifies and
+installs it via MPFB's pack installer; every failure only warns and
+the builder falls back to the classic units from §10.31. When the pack
+is present, the ARKit channels replace the classic units entirely:
+loaded pre-height-bake in the same key space as the macro details,
+preset weights set on the bare ARKit morph names (smile/sad/angry/
+surprised map to mouthSmile/browDown/jawOpen/…), and interpolated onto
+the fitted children. Two traps found while integrating: (1)
+`Mesh.transform()` scales verts but NOT shape-key data, so targets
+must load before the height bake (post-bake loads land in the wrong
+space — deltas off by the full height factor); `FaceService` target
+deltas also carry MPFB's 0.1 `scale_factor` (pack files are authored
+in 10×-meter units). (2) `FaceService.interpolate_targets()` offsets
+from mesh verts, which mixes scaled verts with unscaled key data
+after our height bake (measured 23 cm garbage offsets), so the
+builder interpolates manually in key space:
+`(key − BasisKey) × height_scale` applied to child verts via the
+MHCLO vertex maps. Verified: CI runs 53150769152 (52 channels, 97
+child keys interpolated) and 53150894787 publishing
+`photoreal-arkit-human-641e31cb` (14 MB GLB, strict-valid; real-pack
+smile renders naturally with brow/eye meshes following their units).
+Gallery now has 23 models.
+
