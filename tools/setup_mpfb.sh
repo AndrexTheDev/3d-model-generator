@@ -184,11 +184,11 @@ fi
 #   MPFB_FACEUNITS_ZIP     use this local zip instead of downloading
 #   MPFB_SKIP_FACEUNITS=1  skip entirely
 FACEUNITS_URLS=(
-  "https://files.makehumancommunity.org/asset_packs/faceunits01/faceunits01.zip"
-  "https://files1.makehumancommunity.org/asset_packs/faceunits01/faceunits01.zip"
-  "https://files.makehumancommunity.org/asset_packs/faceunits01/faceunits01_cc0.zip"
-  "https://files1.makehumancommunity.org/asset_packs/faceunits01/faceunits01_cc0.zip"
+  "https://files.makehumancommunity.org/functional/faceunits01.zip"
+  "https://files1.makehumancommunity.org/functional/faceunits01.zip"
 )
+# Verified archive SHA-256 (official pack page, 0.2 MB functional pack).
+FACEUNITS_SHA256="d113107bd7eb59f3af4df6fc0ec29bfcc593f496d0b336aec14f086a80ce7146"
 FACEUNITS_DIR="$(cd "$WORK_ABS/.." && pwd)/faceunits01"
 FACEUNITS_ZIP="$FACEUNITS_DIR/faceunits01.zip"
 FACEUNITS_ZIP_ABS=""
@@ -211,9 +211,15 @@ else
   for url in "${FACEUNITS_URLS[@]}"; do
     echo "Trying faceunits01 download: $url"
     if curl -fsSL --retry 2 --connect-timeout 30 -o "$FACEUNITS_ZIP.tmp" "$url"; then
+      GOT_SHA="$(sha256sum "$FACEUNITS_ZIP.tmp" | cut -d' ' -f1)"
+      if [ "$GOT_SHA" != "$FACEUNITS_SHA256" ]; then
+        echo "::warning::faceunits01 checksum mismatch from $url (got $GOT_SHA)"
+        rm -f "$FACEUNITS_ZIP.tmp"
+        continue
+      fi
       mv "$FACEUNITS_ZIP.tmp" "$FACEUNITS_ZIP"
       FACEUNITS_ZIP_ABS="$FACEUNITS_ZIP"
-      echo "faceunits01 downloaded from $url"
+      echo "faceunits01 downloaded from $url (sha256 verified)"
       break
     fi
     echo "::warning::faceunits01 download failed: $url"

@@ -83,7 +83,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/faceunits01
-          key: mpfb-faceunits01-v1
+          key: mpfb-faceunits01-v2
 
       - name: Download Blender (official portable build, checksum-verified)
         if: steps.cache-blender.outputs.cache-hit != 'true'
