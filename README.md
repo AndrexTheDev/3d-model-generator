@@ -292,7 +292,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
-  `docs/PIPELINE.md` §10.9–10.36) produces a dressed, rigged MakeHuman
+  `docs/PIPELINE.md` §10.9–10.37) produces a dressed, rigged MakeHuman
   character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
   dance/talk clips, optional root motion, and facial-expression morph
   targets (smile/sad/angry/surprised; optional ARKit faceunits01 pack

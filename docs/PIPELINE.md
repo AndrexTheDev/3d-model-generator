@@ -951,3 +951,25 @@ the expression is animated, not frozen); ARKit+Microsoft talk
 94 morph keys, static ARKit smile 0.9/0.3/0.2 held while the
 22 Microsoft visemes animate on top). Gallery now has 28 models.
 
+### 10.37 ARKit expression presets completed (2026-12-31)
+
+The remaining ARKit presets (only smile had been real-pack
+verified, §10.34) were published as idle models via the
+`expression` + `faceunits` workflow inputs, each strict-valid
+and probe-verified against its preset map:
+sad `photoreal-arkit-sad-7cba4378` (CI 53155710937;
+mouthFrown 0.8 at 6.7 mm/864 verts, browInnerUp 0.65,
+mouthShrugLower 0.3), angry
+`photoreal-arkit-angry-ad2e0f7a` (CI 53155841927;
+browDown 1.0 at 7.0 mm, noseSneer 0.4, mouthPress 0.5,
+eyeSquint 0.4), surprised
+`photoreal-arkit-surprised-33cfeae3` (CI 53156002575;
+browOuterUp 0.7, browInnerUp 0.4, eyeWide 0.7, jawOpen 0.45
+at 38.7 mm, mouthFunnel 0.3). All preset weights match the
+map exactly and non-preset units sit at 0, so the full
+classic+ARKit expression matrix (4 presets × 2 channels) is
+now real-pack verified. Hygiene pass before publishing:
+gallery integrity audit clean (files present, SHA-256/sizes
+match for all 28 entries) and PR #3 confirmed mergeable
+against an unmoved `main`. Gallery now has 31 models.
+
