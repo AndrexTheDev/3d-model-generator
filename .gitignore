@@ -13,3 +13,11 @@ node_modules/
 # Never commit tokens or local settings
 *.token
 .env
+
+# Desktop app (Tauri) generated staging + Rust build output
+desktop/www/
+desktop/src-tauri/target/
+
+# Headless packaging (PyInstaller)
+build/
+dist/

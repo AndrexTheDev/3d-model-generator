@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ModelForge 3D",
+  "version": "0.1.0",
+  "identifier": "app.modelforge.desktop",
+  "build": {
+    "beforeDevCommand": "npm run prepare && npm run dev:www",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run prepare",
+    "frontendDist": "../www"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "ModelForge 3D Generator",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "category": "Graphics",
+    "shortDescription": "Procedural 3D model generator (offline)",
+    "longDescription": "ModelForge 3D is a free, open-source procedural 3D model generator. Create characters, creatures, robots, vehicles, trees, rocks, swords and shields with animation clips, then export GLB — entirely offline, no account, no uploads.",
+    "publisher": "ModelForge",
+    "copyright": "Copyright (c) 2026 ModelForge 3D contributors",
+    "license": "MIT"
+  }
+}

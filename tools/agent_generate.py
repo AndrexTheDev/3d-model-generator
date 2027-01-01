@@ -134,7 +134,8 @@ def build_recipe(recipes_mod, *, generator, preset, name, seed, animation, fps, 
 def detect_environment():
     """Report how Blender can be driven headlessly (never imports bpy)."""
     bpy_ok = importlib.util.find_spec("bpy") is not None
-    blender_bin = shutil.which("blender")
+    env_bin = os.environ.get("BLENDER_BIN")
+    blender_bin = env_bin if env_bin and os.path.isfile(env_bin) else shutil.which("blender")
     if bpy_ok:
         mode = "bpy"
     elif blender_bin:

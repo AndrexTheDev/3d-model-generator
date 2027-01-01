@@ -1,0 +1,83 @@
+name: Build headless CLI (PyInstaller)
+
+# Builds the standalone `modelforge` headless binary for Linux and
+# Windows from packaging/modelforge.spec. Beyond freezing the binary,
+# the job smoke-tests the full standalone story on each OS:
+#   1. --launcher-help / --list-generators work from the bundle,
+#   2. --install-blender downloads the official portable Blender
+#      (checksum-verified, exactly like a bare-machine user),
+#   3. --blender-path then resolves it from the launcher cache,
+#   4. on Linux additionally a real generation (rock/low) runs through
+#      the bundled agent_generate via the downloaded Blender.
+# Manual-only; binaries are uploaded as workflow artifacts.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: modelforge
+          - os: windows-latest
+            binary: modelforge.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build standalone binary
+        run: pyinstaller packaging/modelforge.spec --distpath dist --workpath build
+
+      - name: Smoke — launcher help + generator list from bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          "./dist/${{ matrix.binary }}" --launcher-help | head -3
+          "./dist/${{ matrix.binary }}" --list-generators > "$RUNNER_TEMP/gens.json"
+          python3 -c "import json; d=json.load(open('$RUNNER_TEMP/gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
+
+      - name: Install portable Blender via launcher (checksum-verified)
+        shell: bash
+        run: |
+          set -euo pipefail
+          "./dist/${{ matrix.binary }}" --install-blender
+
+      - name: Launcher resolves the downloaded Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          "./dist/${{ matrix.binary }}" --blender-path
+
+      - name: Smoke generation through bundled agent_generate (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./dist/modelforge --generator rock --preset low --seed 7 --out-dir smoke-out
+          test -s smoke-out/model.glb
+          python3 tools/validate_glb.py smoke-out/model.glb --strict > /dev/null
+          echo "smoke generation OK"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelforge-${{ matrix.os }}
+          path: dist/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 30

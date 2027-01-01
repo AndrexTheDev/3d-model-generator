@@ -1,0 +1,18 @@
+[package]
+name = "modelforge-desktop"
+version = "0.1.0"
+description = "ModelForge 3D desktop shell (Tauri, Windows)"
+edition = "2021"
+
+[lib]
+# The library name is used by the binary (main.rs) and the mobile entry
+# point generated for other platforms; keep it stable.
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
