@@ -1,0 +1,52 @@
+name: Build desktop app (Tauri, Windows)
+
+# Builds the Windows desktop installer (NSIS) for the Tauri shell in
+# desktop/ on a windows-latest runner (this repo's dev sandbox cannot
+# build Windows binaries; GitHub-hosted runners can). Manual-only:
+# the produced .exe/.msi bundle is uploaded as a workflow artifact —
+# publishing a signed release happens outside CI for now (the app is
+# unsigned; SmartScreen will warn on first run).
+#
+# Linux is intentionally not built here: Linux users get the
+# standalone headless CLI (see headless.yml / packaging/).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Tauri app (Windows installer)
+        working-directory: desktop
+        # beforeBuildCommand in tauri.conf.json stages docs/ -> desktop/www.
+        run: npm run tauri build
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelforge-windows-installer
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,15 @@
+{
+  "name": "modelforge-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ModelForge 3D desktop shell (Tauri, Windows). Wraps the static web app in docs/; see desktop/README.md.",
+  "scripts": {
+    "prepare": "node scripts/prepare.mjs",
+    "dev:www": "serve www -l 1420",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "serve": "^14.2.4"
+  }
+}

@@ -973,3 +973,63 @@ gallery integrity audit clean (files present, SHA-256/sizes
 match for all 28 entries) and PR #3 confirmed mergeable
 against an unmoved `main`. Gallery now has 31 models.
 
+### 10.38 PR #3 merged + multi-preset builds (2026-12-31)
+
+PR #3 merged cleanly (`--merge`, merge commit `acde22d`; no
+conflict resolution needed thanks to the §10.36 index union).
+`generate.yml` gained an optional `presets` input
+(comma-separated subset of low,medium,high,ultra): one dispatch
+now builds, strict-validates, thumbnails and publishes a variant
+per preset — variant recipes derive from the resolved base
+recipe with the preset swapped and, in multi mode, the display
+name suffixed (`Demo Hero (High)`); all variants land in a
+single bot commit. The single-preset flow is unchanged
+(`out/` dir, `model_id` output; the job additionally outputs
+`model_ids`), job timeout raised to 40 min. Verified locally
+end-to-end (low 32.6k tris / high 283k tris, distinct publish
+ids) and in CI run 53204306084: generate job green, publishing
+`demo-hero-low-b15f786a`, `demo-hero-medium-25ad09c7` and
+`demo-hero-high-c84841b5` in one commit. The run's only failure
+is the known `deploy-pages` job, which fails until GitHub Pages
+is enabled in the repo settings. Merging `main` back for PR #4
+(required an index union again — `main` had gained
+`untitled-model-19ee0f76` meanwhile) leaves PR #4 mergeable.
+Gallery now has 35 models.
+
+### 10.39 Desktop app (Tauri/Windows) + standalone headless CLI (2026-12-31)
+
+**Desktop (Windows-only):** `desktop/` is a Tauri 2 shell around the
+existing web app — `scripts/prepare.mjs` stages `docs/` verbatim into
+`desktop/www` (gitignored; ~271 MB including gallery models, so the
+app is fully offline like the PWA), `tauri.conf.json` bundles an NSIS
+installer (`app.modelforge.desktop`), icons are PIL-generated
+placeholders, capabilities grant core + opener, and `lib.rs` exposes
+an `app_info` IPC command. `.github/workflows/desktop.yml` builds it
+on `windows-latest`.
+
+**Headless standalone (Linux + Windows):** `tools/modelforge_cli.py`
+(stdlib-only) wraps `agent_generate.py` with Blender discovery
+($BLENDER_BIN → PATH → per-user cache → well-known locations) plus
+`--install-blender`/`--auto-install`/`--blender-path` for
+checksum-verified portable-Blender downloads (same official URLs and
+SHA-256 flow as CI). `agent_generate.detect_environment` now honors
+`BLENDER_BIN` too. Frozen via `packaging/modelforge.spec` (PyInstaller
+onefile; bundles `blender/` + the tools payload in checkout layout
+under `_MEIPASS`). `.github/workflows/headless.yml` builds Linux +
+Windows binaries and smoke-tests help/list, the real download,
+`--blender-path`, and a Linux generation end to end.
+
+Verified in this environment: launcher unit tests (11, incl. offline
+install happy path + checksum mismatch), a `_MEIPASS`-layout
+simulation of the frozen binary (`--list-generators`, `--dry-run`,
+`--doctor` from the staged tree), the staging run, and JSON/TOML/YAML
+validation of all configs. Deliberately pending: the first real
+Tauri Windows build and PyInstaller binaries from GitHub Actions
+after this PR merges — GitHub registers `workflow_dispatch`
+workflows only once they exist on the default branch (both
+dispatches from the feature branch returned 404, as expected), and
+the sandbox Python is statically linked (no `libpython`), which
+blocks a local PyInstaller build but not the CI runners'. Linux
+desktop bundling is out of scope by decision; Linux gets the
+headless binary.
+

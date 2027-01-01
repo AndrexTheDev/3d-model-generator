@@ -1,7 +1,8 @@
 name: Generate 3D Model
 
 # Builds a procedural model with headless Blender and publishes the GLB to
-# the static site (docs/models/). Triggered by:
+# the static site (docs/models/). The optional `presets` input builds and
+# publishes one variant per listed preset in a single run. Triggered by:
 #   1. The website (workflow_dispatch with a user token), or
 #   2. Manually from the Actions tab, or
 #   3. Pushing a recipe file to requests/*.json (no-token manual path).
@@ -26,6 +27,11 @@ on:
         default: "medium"
         type: choice
         options: [low, medium, high, ultra]
+      presets:
+        description: "Optional comma-separated presets for a multi-preset build (low,medium,high,ultra); overrides preset"
+        required: false
+        default: ""
+        type: string
       seed:
         description: "Random seed (deterministic per seed)"
         required: true
@@ -74,10 +80,11 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     outputs:
       published: ${{ steps.publish.outputs.published }}
       model_id: ${{ steps.publish.outputs.model_id }}
+      model_ids: ${{ steps.publish.outputs.model_ids }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -89,6 +96,7 @@ jobs:
           IN_NAME: ${{ inputs.name }}
           IN_GENERATOR: ${{ inputs.generator }}
           IN_PRESET: ${{ inputs.preset }}
+          IN_PRESETS: ${{ inputs.presets }}
           IN_SEED: ${{ inputs.seed }}
           IN_ANIMATION: ${{ inputs.animation }}
           IN_PARAMS_JSON: ${{ inputs.params_json }}
@@ -131,7 +139,43 @@ jobs:
               --out .build/recipe.json
             echo "recipe=.build/recipe.json" >> "$GITHUB_OUTPUT"
           fi
+          # Variant list: explicit multi-preset input wins; otherwise the
+          # single preset baked into the resolved recipe.
+          if [ -n "${IN_PRESETS:-}" ]; then
+            VARIANTS="$(printf '%s' "$IN_PRESETS" | tr ',' ' ' | tr -s ' ')"
+            for preset in $VARIANTS; do
+              case "$preset" in low|medium|high|ultra) ;; *) echo "::error::invalid preset '$preset' in presets input"; exit 1;; esac
+            done
+            VARIANTS="$(printf '%s\n' $VARIANTS | awk '!seen[$0]++' | tr '\n' ' ')"
+          else
+            VARIANTS="$(python3 -c "import json; print(json.load(open('.build/recipe.json'))['preset'])")"
+          fi
+          echo "variants=$VARIANTS" >> "$GITHUB_OUTPUT"
+          echo "Variants: $VARIANTS"
           cat .build/recipe.json
+
+      - name: Prepare variant recipes
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
+        run: |
+          set -euo pipefail
+          mkdir -p .build/recipes
+          python3 - "$VARIANTS" <<'PYEOF'
+          import json, sys
+          variants = sys.argv[1].split()
+          with open(".build/recipe.json", encoding="utf-8") as fh:
+              base = json.load(fh)
+          labels = {"low": "Low", "medium": "Medium", "high": "High", "ultra": "Ultra"}
+          for preset in variants:
+              recipe = json.loads(json.dumps(base))
+              recipe["preset"] = preset
+              if len(variants) > 1:
+                  recipe["name"] = f"{base.get('name', 'Model')} ({labels[preset]})"
+              path = f".build/recipes/{preset}.json"
+              with open(path, "w", encoding="utf-8") as fh:
+                  json.dump(recipe, fh, indent=2)
+              print("variant recipe:", path, "name:", recipe.get("name"))
+          PYEOF
 
       - name: Cache Blender
         id: cache-blender
@@ -156,49 +200,76 @@ jobs:
           tar -xJf ".build/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -C .build/blender --strip-components=1
           .build/blender/blender --version | head -n 2
 
-      - name: Build model with headless Blender
+      - name: Build model variants with headless Blender
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
         run: |
           set -euo pipefail
           BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
           test -n "$BLENDER_BIN"
-          "$BLENDER_BIN" --background --factory-startup \
-            --python-exit-code 1 --python blender/generate.py -- \
-            --recipe "${{ steps.recipe.outputs.recipe }}" \
-            --output-dir out
-          ls -lh out
+          for preset in $VARIANTS; do
+            if [ "$(echo $VARIANTS | wc -w)" = "1" ]; then OUT_DIR=out; else OUT_DIR="out-$preset"; fi
+            echo "Building preset $preset -> $OUT_DIR"
+            "$BLENDER_BIN" --background --factory-startup \
+              --python-exit-code 1 --python blender/generate.py -- \
+              --recipe ".build/recipes/$preset.json" \
+              --output-dir "$OUT_DIR"
+            ls -lh "$OUT_DIR"
+          done
 
-      - name: Validate GLB
+      - name: Validate GLBs
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
         run: |
           set -euo pipefail
-          GLB_FILE="$(ls out/*.glb | head -n 1)"
-          python3 tools/validate_glb.py "$GLB_FILE" --strict --out out/validation.json
+          for preset in $VARIANTS; do
+            if [ "$(echo $VARIANTS | wc -w)" = "1" ]; then OUT_DIR=out; else OUT_DIR="out-$preset"; fi
+            GLB_FILE="$(ls "$OUT_DIR"/*.glb | head -n 1)"
+            python3 tools/validate_glb.py "$GLB_FILE" --strict --out "$OUT_DIR/validation.json"
+          done
 
-      - name: Render gallery thumbnail
+      - name: Render gallery thumbnails
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
         run: |
           set -euo pipefail
           BLENDER_BIN="$(find .build/blender -maxdepth 2 -name blender -type f | head -n 1)"
-          BLEND_FILE="$(ls out/*.blend | head -n 1)"
-          "$BLENDER_BIN" --background --factory-startup \
-            --python-exit-code 1 --python tools/render_preview.py -- \
-            --blend "$BLEND_FILE" --output out/thumbnail.jpg \
-            --frame 1 --angle three-quarter --samples 16 --size 480
-          ls -lh out/thumbnail.jpg
+          for preset in $VARIANTS; do
+            if [ "$(echo $VARIANTS | wc -w)" = "1" ]; then OUT_DIR=out; else OUT_DIR="out-$preset"; fi
+            BLEND_FILE="$(ls "$OUT_DIR"/*.blend | head -n 1)"
+            "$BLENDER_BIN" --background --factory-startup \
+              --python-exit-code 1 --python tools/render_preview.py -- \
+              --blend "$BLEND_FILE" --output "$OUT_DIR/thumbnail.jpg" \
+              --frame 1 --angle three-quarter --samples 16 --size 480
+            ls -lh "$OUT_DIR/thumbnail.jpg"
+          done
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: generated-model
-          path: out/
+          path: |
+            out/
+            out-*/
           retention-days: 30
 
-      - name: Publish model to the website
+      - name: Publish models to the website
         id: publish
         if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
         run: |
           set -euo pipefail
-          python3 tools/publish_model.py --input-dir out --repo-root . | tee .build/publish.txt
-          MODEL_ID="$(grep -o 'id=[^ ]*' .build/publish.txt | cut -d= -f2)"
-          echo "model_id=$MODEL_ID" >> "$GITHUB_OUTPUT"
+          MODEL_IDS=""
+          for preset in $VARIANTS; do
+            if [ "$(echo $VARIANTS | wc -w)" = "1" ]; then OUT_DIR=out; else OUT_DIR="out-$preset"; fi
+            python3 tools/publish_model.py --input-dir "$OUT_DIR" --repo-root . | tee ".build/publish-$preset.txt"
+            ID="$(grep -o 'id=[^ ]*' ".build/publish-$preset.txt" | cut -d= -f2)"
+            MODEL_IDS="${MODEL_IDS:+$MODEL_IDS }$ID"
+          done
+          FIRST_ID="$(echo $MODEL_IDS | cut -d' ' -f1)"
+          echo "model_id=$FIRST_ID" >> "$GITHUB_OUTPUT"
+          echo "model_ids=$MODEL_IDS" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/models
@@ -206,7 +277,7 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
             echo "Nothing new to publish."
           else
-            git commit -m "chore(models): publish generated model ${MODEL_ID}"
+            git commit -m "chore(models): publish generated model(s) ${MODEL_IDS}"
             # actions/checkout leaves a detached HEAD, so push explicitly.
             git push origin "HEAD:${{ github.ref_name }}"
             echo "published=true" >> "$GITHUB_OUTPUT"
@@ -214,13 +285,19 @@ jobs:
 
       - name: Summarize
         if: always()
+        env:
+          VARIANTS: ${{ steps.recipe.outputs.variants }}
         run: |
           {
-            echo "## Generated model"
-            echo ""
-            echo '```json'
-            cat out/validation.json 2>/dev/null || echo "validation unavailable"
-            echo '```'
+            echo "## Generated model(s)"
+            for preset in $VARIANTS; do
+              if [ "$(echo $VARIANTS | wc -w)" = "1" ]; then OUT_DIR=out; else OUT_DIR="out-$preset"; fi
+              echo ""
+              echo "### $preset ($OUT_DIR)"
+              echo '```json'
+              cat "$OUT_DIR/validation.json" 2>/dev/null || echo "validation unavailable"
+              echo '```'
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-pages:
