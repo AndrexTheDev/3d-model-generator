@@ -86,6 +86,7 @@ def publish(input_dir, repo_root, model_id=None, created_at=None):
         "bones": output.get("bones", []),
         "animations": [a.get("name") if isinstance(a, dict) else a for a in output.get("animations", [])],
         "expression": output.get("expression") or (meta or {}).get("expression"),
+        "visemes": output.get("visemes") or (meta or {}).get("visemes") or 0,
         "duration_seconds": output.get("duration_seconds"),
         "created_at": created_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
