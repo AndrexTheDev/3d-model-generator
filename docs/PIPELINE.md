@@ -1033,3 +1033,38 @@ blocks a local PyInstaller build but not the CI runners'. Linux
 desktop bundling is out of scope by decision; Linux gets the
 headless binary.
 
+### 10.40 Desktop + headless CI builds verified (2026-12-31)
+
+First real builds of both new workflows (enabled once PR #4 put
+them on `main` — GitHub registers `workflow_dispatch` workflows
+only from the default branch): the headless matrix (run
+53207661361) and the desktop Windows build (run 53208509270) are
+both green end to end, with artifacts uploaded.
+
+Headless took two diagnosed fixes (found via the smoke step's
+::error:: annotations + always-uploaded smoke artifacts, since
+job logs are not reliably retrievable through the API):
+(1) the smoke step's `| head -3` pipe died under `pipefail`
+(BrokenPipe) — removed, and the launcher entrypoint is now
+BrokenPipe-safe; (2) the real root cause: the frozen binary died
+with `ModuleNotFoundError: json` in `agent_generate.py`, because
+runtime-loaded data files (agent_generate/validate_glb/
+publish_model/recipes) are invisible to PyInstaller analysis, so
+their stdlib imports were never bundled. `packaging/modelforge.spec`
+now declares them as `hiddenimports` (plus `lzma`/`zlib` for tarball
+extraction in `--install-blender`). Verified artifacts:
+`modelforge` Linux binary (18.7 MB) and `modelforge.exe` Windows
+binary (8.6 MB). The CI smoke proves the bare-machine story:
+checksum-verified portable-Blender download via
+`--install-blender`, cache resolution via `--blender-path`, and a
+real Linux generation through the bundled `agent_generate`.
+
+Desktop needed one fix: the bundler rejected bundle category
+`Graphics` (valid value: `Graphics and Design`) — surfaced via
+build-log annotations after a successful compile; a Rust cache
+(Swatinem/rust-cache) now keeps rebuilds fast. Verified artifact:
+`modelforge-windows-installer` NSIS setup (193.7 MB including the
+staged gallery). The installer is unsigned (SmartScreen warning on
+first run); signing and final icon artwork (current icons are
+generated placeholders) remain follow-up decisions.
+
