@@ -46,11 +46,31 @@ jobs:
 
       - name: Smoke — launcher help + generator list from bundle
         shell: bash
+        # Diagnostic-friendly: capture stdout/stderr/exit codes separately,
+        # surface stderr tails as ::error:: annotations (retrievable via the
+        # check-runs API even when job logs are not), keep the step failing
+        # on any non-zero exit or malformed JSON.
         run: |
-          set -euo pipefail
-          "./dist/${{ matrix.binary }}" --launcher-help
-          "./dist/${{ matrix.binary }}" --list-generators > gens.json
-          python3 -c "import json; d = json.load(open('gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
+          set +e
+          mkdir -p smoke
+          "./dist/${{ matrix.binary }}" --launcher-help > smoke/help.out 2> smoke/help.err; HELP_EXIT=$?
+          "./dist/${{ matrix.binary }}" --list-generators > smoke/gens.json 2> smoke/gens.err; LIST_EXIT=$?
+          echo "help_exit=$HELP_EXIT list_exit=$LIST_EXIT"
+          echo "--- help.err (tail) ---"; tail -n 20 smoke/help.err || true
+          echo "--- gens.err (tail) ---"; tail -n 20 smoke/gens.err || true
+          echo "--- gens.json (head) ---"; head -c 400 smoke/gens.json || true; echo
+          tail -n 5 smoke/help.err smoke/gens.err 2>/dev/null | while IFS= read -r line; do echo "::error::$line"; done
+          if [ "$HELP_EXIT" != 0 ] || [ "$LIST_EXIT" != 0 ]; then exit 1; fi
+          python3 -c "import json; d = json.load(open('smoke/gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
+
+      - name: Upload smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.os }}
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Install portable Blender via launcher (checksum-verified)
         shell: bash
