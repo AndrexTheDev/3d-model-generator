@@ -204,6 +204,9 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.version.outputs.version }}
       RELEASE_TAG: ${{ needs.version.outputs.tag }}
+      # gh resolves owner/repo from the git checkout by default; this job
+      # intentionally has none (artifacts only), so pin it explicitly.
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
