@@ -223,6 +223,31 @@ Progress goes to stderr; stdout is a single JSON object
 `1` generation/validation failure, `2` no Blender found. Full contract
 and design notes: `docs/PIPELINE.md` §10.15/§10.17.
 
+**Standalone `modelforge` binary (Linux + Windows):**
+`tools/modelforge_cli.py` is a stdlib-only launcher around the same
+pipeline — it finds Blender ($BLENDER_BIN → PATH → per-user cache) or
+downloads the official portable build checksum-verified on first use,
+so a bare machine needs nothing but the binary:
+
+```bash
+modelforge --install-blender        # one-time, ~350 MB into the user cache
+modelforge --generator rock --preset low --seed 7 --out-dir out/rock
+```
+
+It is frozen with PyInstaller (`packaging/modelforge.spec`); CI
+builds the Linux + Windows binaries in `.github/workflows/headless.yml`.
+
+## Desktop app (Windows, Tauri)
+
+`desktop/` contains a Tauri 2 shell around this same web app (staged
+verbatim from `docs/`, gallery included — fully offline, no network,
+same generators and local gallery as the browser version). Build the
+NSIS installer with `npm ci && npm run tauri build` inside `desktop/`
+(CI: `.github/workflows/desktop.yml` on `windows-latest`). Linux
+users use the standalone headless CLI above instead (by decision, the
+desktop shell is Windows-only). Details: `docs/PIPELINE.md` §10.39
+and `desktop/README.md`.
+
 ## Repository layout
 
 ```
