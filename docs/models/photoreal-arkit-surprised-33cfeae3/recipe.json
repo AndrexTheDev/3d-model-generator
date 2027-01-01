@@ -1,0 +1,16 @@
+{
+  "name": "Photoreal ARKit Surprised",
+  "generator": "character",
+  "preset": "photoreal",
+  "seed": 11,
+  "params": {
+    "height": 1.78,
+    "weight": 0.5,
+    "muscle": 0.45,
+    "skin_color": "#c68863",
+    "hair_style": "short",
+    "outfit": "casual",
+    "expression": "surprised",
+    "arkit_faceunits": true
+  }
+}

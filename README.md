@@ -209,6 +209,10 @@ python3 tools/agent_generate.py --dry-run --generator car --set bullbar=true
 python3 tools/agent_generate.py --list-generators
 python3 tools/agent_generate.py --describe character
 
+# named profiles (CLI flags override profile values)
+python3 tools/agent_generate.py --list-profiles
+python3 tools/agent_generate.py --profile knight --thumbnail --out-dir out/knight
+
 # batch: 4 seeded random creatures, published to the gallery
 python3 tools/agent_generate.py --generator creature --preset medium \
     --seed 100 --count 4 --random-params --publish
@@ -288,8 +292,13 @@ runtime dependency, so builds stay reproducible and asset-free.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
-  `docs/PIPELINE.md` §10.9–10.16) produces a rigged MakeHuman base mesh —
-  hair/eyes/clothes assets and animation clips are not wired yet.
+  `docs/PIPELINE.md` §10.9–10.37) produces a dressed, rigged MakeHuman
+  character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
+  dance/talk clips, optional root motion, and facial-expression morph
+  targets (smile/sad/angry/surprised; optional ARKit faceunits01 pack
+  adds all 52 channels incl. brow/eye mesh follow; optional
+  viseme packs animate the talk clip's mouth, and wave ramps
+  expressions in/out).
 - CI proves the GLB is structurally valid; it does not render thumbnails
   (free runners have no GPU). Use the gallery’s 3D view — or
   `tools/render_preview.py` locally — for visual checks.

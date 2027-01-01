@@ -1,7 +1,7 @@
 // ModelForge 3D service worker — makes the whole app work offline after
 // the first visit. The app shell and the vendored three.js engine are
 // precached; everything else same-origin is stale-while-revalidate.
-const CACHE = "modelforge-v6";
+const CACHE = "modelforge-v7";
 const ASSETS = [
   "./",
   "index.html",
@@ -26,12 +26,18 @@ const ASSETS = [
   "vendor/three/libs/draco/gltf/draco_decoder.wasm",
 ];
 
+// NOTE: no skipWaiting() here — a new version waits until the user accepts
+// the in-app update banner (see initServiceWorker in js/app.js), so an
+// in-progress design is never lost to a surprise reload. First installs
+// (no incumbent worker) still activate immediately.
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) => cache.addAll(ASSETS))
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

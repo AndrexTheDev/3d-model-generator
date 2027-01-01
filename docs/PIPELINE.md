@@ -722,3 +722,254 @@ Walk's error was negligible (0.05 rad), run's lean was backwards
 signed consistently (lean +, gaze counter −), verified by re-renders.
 The runner gallery entry was re-published with the fix.
 
+### 10.25 MPFB wave + sit clips (2026-12-31)
+
+Completed the character clip set with **wave** (2 s: right arm raises
+sideways via roll, forearm continues up, hand oscillates at 3× base
+frequency, head tilts toward the raised hand) and **sit** (2 s:
+invisible-chair pose — pelvis dropped 0.45 m, thighs horizontal, calves
+vertical with feet planted, forearms resting toward the knees, subtle
+breathing/head drift). The MPFB baker now supports
+idle/walk/run/jump/wave/sit — the full clip list of the procedural
+character generator except dance/talk (flavor clips). Verified locally
+with three-quarter (wave) and side (sit) renders.
+
+### 10.26 Service-worker update banner (2026-12-31)
+
+The offline shell (`docs/sw.js`, now cache `modelforge-v7`) no longer
+calls `skipWaiting()` on install, so a newer version waits instead of
+activating silently. `initServiceWorker()` in `docs/js/app.js` (now the
+single registration site) shows a small pill banner ("A new version of
+ModelForge is ready" → **Update now** / dismiss) when a worker is
+waiting; accepting posts `SKIP_WAITING`, and a guarded `controllerchange`
+handler reloads the page exactly once (first installs, which have no
+previous controller, never reload). Verified headlessly (puppeteer,
+simulated v7→v7upd update served by rewriting `sw.js` mid-test): banner
+appears on waiting update, accepting activates the new cache and reloads,
+banner stays hidden otherwise, zero console errors (8/8 checks).
+
+### 10.27 Agent batch profiles (2026-12-31)
+
+`tools/agent_generate.py` gained named **profiles** — curated default sets
+(generator/preset/animation/params/count/random/draco/thumbnail/publish)
+for repeatable headless batches: `knight`, `archmage`, `overlander`,
+`forest-spirit`, `creature-batch` (6 seeded random creatures), `game-ready`
+(low + Draco) and `smoke` (fast sword). `--list-profiles` prints them as
+JSON (no Blender needed); `--profile NAME` applies one. Precedence:
+explicit CLI flags > `--recipe` file > profile > built-in defaults
+(params merge in that order; randomization, when active, replaces params
+before `--set` applies). Unknown profiles return
+`{"status": "invalid_arguments", "profiles": [...]}` with exit 1. Profile
+params are validated against `recipes.PARAM_SPECS` in
+`tests/test_agent_generate.py` (every profile param must survive
+normalization), and CI smoke-tests `--profile knight --dry-run`.
+
+### 10.28 MPFB root-motion walk/run (2026-12-31)
+
+Walk/run can now bake **root motion**: with `"root_motion": true` in the
+recipe (top-level or in params), `_bake_clip` keys the Root bone's
+location along the armature forward axis (−Y) at gait speed (walk
+1.4 m/s, run 3.2 m/s) over the clip. The forward direction is converted
+into the Root bone's local frame via its rest rotation, so no axis
+guessing is involved. Verified locally: pelvis travel frames 1→30 =
+Δy −1.37 m (expected −1.36), Δx/Δz ≈ 0, GLB strict-valid with the walk
+clip. Default remains in-place (better for looping gallery previews);
+the meta `output.root_motion` flag records the mode. Clips loop with a
+teleport back to origin, as with the procedural pipeline's travel mode.
+
+### 10.29 MPFB dance + talk clips — clip set complete (2026-12-31)
+
+**Dance** (2 s): beat bounce (pelvis bob 2×/cycle + slight drop), hip
+sway/yaw, alternating arm pumps with bent elbows, a right-arm overhead
+accent on the second beat, knee bounce, head bob. **Talk** (2 s): head
+nods with slow yaw drift, breathing, and a right-hand gesture pulsing in
+sync with the nods; the game_engine rig has no jaw bone, so speech is
+sold by head/hand motion. One subtlety found while verifying talk: the
+rig's rest pose is an A-pose (~40° arm abduction), so the gesturing arm
+needs negative roll (adduction) to read as a waist-level gesture.
+
+The MPFB baker now supports the full procedural character clip list —
+idle, walk, run, jump, wave, sit, dance, talk — all strict-validated.
+Verified locally with three-quarter renders (dance accent, talk gesture).
+
+### 10.30 Gender-aware outfit order + shoes (2026-12-31)
+
+Outfit candidate ordering is now gender-aware: recipes with a beard try
+the pack's male cuts first, others try female cuts first (the basemesh
+blends gender=0.5 over a female base). Suffix groups
+(`casualsuit01`, `elegantsuit01`, …) are expanded per gender prefix, so
+fallback chains stay short. Additionally, the pants outfits
+(casual/sport/work/scifi) now add pack shoes (`shoes01`) when the suit
+attached — pack suits end at the ankles and previously rendered bare
+feet. Verified locally: bearded recipe picks `male_casualsuit01` +
+`shoes01` (7 meshes, strict-valid, shoes fit).
+
+### 10.31 MPFB facial expressions as morph targets (2026-12-31)
+
+The recipe param `expression` (`neutral` default, or `smile`, `sad`,
+`angry`, `surprised`) loads classic MPFB expression-unit targets
+(`targets/expression/units/<ethnicity>/*.target.gz`, bundled with the
+extension — no extra pack download needed) via
+`TargetService.load_target` at preset weights, before the height bake,
+so `Mesh.transform()` scales the key coordinates together with the
+Basis. The ethnicity folder follows the same skin-luminance bucket as
+the skin material (african/asian/caucasian). Like the macro details,
+the units ride along as glTF morph targets with the preset weights as
+mesh weights (`targetNames` carry the unit stems): the expression
+applies by default in viewers and game engines can re-pose it.
+Presets: smile = mouth-corner-puller 1.0 + mouth-upward-retraction 0.5
++ eye slits 0.3; sad = mouth-depression 0.85 + inner-brow-up 0.7 +
+mouth-compression 0.3; angry = brow-down 1.0 + nose-compression 0.55 +
+mouth-compression 0.6 + eye slits 0.35; surprised = brow-up 0.75 +
+mouth-open 0.55 + eyes-opened-up 0.6. The meta JSON records
+`expression` (also mirrored in `output`), and `photoreal.yml` gained an
+`expression` choice input that injects the param into either recipe
+path. Verified locally: all four expressions build strict-valid
+(30,778 tris / 53 bones, morph names + weights exact) and read clearly
+in clay face renders against the neutral baseline. Known limits: brow
+and eye units deform the basemesh only — the fitted eyebrow/eye meshes
+do not follow (no morph interpolation to children yet). The ARKit
+faceunits01 pack (52 channels, separate download) remains a possible
+future upgrade.
+
+### 10.32 Photoreal gallery completed (2026-12-31)
+
+Published the remaining MPFB clips and the first expression model to
+the website gallery via `photoreal.yml` (`publish_to_gallery=true`,
+runs 53124421090–53124853071): `photoreal-waver-b61c7e37` (wave),
+`photoreal-sitter-26f6cd95` (sit), `photoreal-dancer-90473ca4`
+(dance), `photoreal-talking-human-44ff4c75` (talk) and
+`photoreal-smiling-human-6c1f7f0a` (idle + smile expression, casual
+outfit incl. pack shoes from §10.30). All five are strict-validated in
+CI before publishing and re-validated locally from the committed
+files; the smiling model's GLB carries the 4 smile morph targets at
+the exact preset weights. The gallery now lists all eight photoreal
+clips (idle/walk/run/jump/wave/sit/dance/talk) and grows from 17 to
+22 models. `tools/publish_model.py` now also indexes the meta
+`expression` field (covered by a test); the smiling entry was patched
+in place. The older neutral `photoreal-human-22374d49` idle entry
+(predates shoes/gender-order) stays as-is.
+
+### 10.33 Refreshed neutral idle in gallery (2026-12-31)
+
+Republished the neutral idle with the current builder (run
+53149584081) as `photoreal-human-dfe5025c` — casual suit incl. pack
+shoes (§10.30) — and removed the superseded `photoreal-human-22374d49`
+entry (directory + index row). Gallery count unchanged by the swap.
+
+### 10.34 ARKit faceunits01 morphs (2026-12-31)
+
+The recipe param `arkit_faceunits` (workflow input `faceunits` in
+`photoreal.yml`) loads the 52 ARKit face-unit channels from the
+official faceunits01 functional pack
+(`https://files.makehumancommunity.org/functional/faceunits01.zip`,
+mirror on files1; SHA-256 `d113107b…ce7146`, CC0). `setup_mpfb.sh`
+downloads (cached in `.build/faceunits01`), checksum-verifies and
+installs it via MPFB's pack installer; every failure only warns and
+the builder falls back to the classic units from §10.31. When the pack
+is present, the ARKit channels replace the classic units entirely:
+loaded pre-height-bake in the same key space as the macro details,
+preset weights set on the bare ARKit morph names (smile/sad/angry/
+surprised map to mouthSmile/browDown/jawOpen/…), and interpolated onto
+the fitted children. Two traps found while integrating: (1)
+`Mesh.transform()` scales verts but NOT shape-key data, so targets
+must load before the height bake (post-bake loads land in the wrong
+space — deltas off by the full height factor); `FaceService` target
+deltas also carry MPFB's 0.1 `scale_factor` (pack files are authored
+in 10×-meter units). (2) `FaceService.interpolate_targets()` offsets
+from mesh verts, which mixes scaled verts with unscaled key data
+after our height bake (measured 23 cm garbage offsets), so the
+builder interpolates manually in key space:
+`(key − BasisKey) × height_scale` applied to child verts via the
+MHCLO vertex maps. Verified: CI runs 53150769152 (52 channels, 97
+child keys interpolated) and 53150894787 publishing
+`photoreal-arkit-human-641e31cb` (14 MB GLB, strict-valid; real-pack
+smile renders naturally with brow/eye meshes following their units).
+Gallery now has 23 models.
+
+### 10.35 Viseme mouth animation (2026-12-31)
+
+Recipe param `visemes` (workflow input `visemes` in `photoreal.yml`)
+loads phoneme viseme morphs from the official functional packs:
+visemes01 (Microsoft-style, 22 channels) and/or visemes02
+(Meta/Oculus-style, 15 channels), from
+`https://files.makehumancommunity.org/functional/visemes01.zip` /
+`visemes02.zip` (files1 mirrors, CC0; the pack pages publish no
+checksum, so — unlike faceunits01 — none is pinned).
+`setup_mpfb.sh` downloads them (`.build/visemes01|02`, CI-cached),
+installs via MPFB's pack installer and probes a known target
+(`aa_ah_ax_01` / `aa`); failures only warn. Channels load
+pre-height-bake and interpolate onto fitted children exactly like
+the ARKit units (§10.34 space rules).
+
+The talk clip now animates the mouth: `_morph_values` evaluates a
+10-segment pseudo-speech script over the 2 s clip (raised-cosine
+`sin(πu)^1.5` bumps, silence at both ends so the loop closes),
+resolving each phoneme Microsoft → Meta → ARKit
+(`jawOpen`/`mouthClose`/`mouthFunnel`) names. The wave clip instead
+ramps the static expression preset through a smoothstep envelope
+(up 0.3–0.9 s, hold, down 1.4–1.9 s), so expressions animate in/out
+rather than starting frozen. Keyframes are written on the export
+basemesh per frame; Blender's glTF exporter emits shape-key
+animation as a separate animation (named after the mesh data), so
+the builder merges every animation into the single named clip after
+export (JSON channel remap, binary untouched — 160 channels:
+159 TRS + 1 weights).
+
+Verified: local builds with synthetic fixtures (animation probe:
+viseme bumps land on their segment peaks, wave envelope peaks at
+the full preset mid-clip); CI run 53154274344 with the real
+visemes01 pack (22 channels loaded) publishing
+`talking-human-visemes-5ffbe507` (13 MB GLB, strict-valid; Blender
+probe: all 22 viseme deltas 3–21 mm over 1,300–2,200 verts,
+`sil_00` neutral by design, animated values peak per segment —
+`aa_ah_ax_01` 0.86 at 0.25 s, `ey_eh_uh_04` 0.97 at 0.50 s — and
+return to neutral at both loop ends); CI run 53154276946 separately
+verifies the wave+smile envelope path on classic units. Gallery
+now has 24 models.
+
+### 10.36 Viseme variants + index visemes field (2026-12-31)
+
+`publish_model.py` now records the builder's viseme channel count
+in the gallery index (`visemes`, mirroring `expression`); the
+existing `talking-human-visemes-5ffbe507` entry was backfilled
+with 22. `origin/main` (one bot publish,
+`untitled-model-6638e927`) was merged into the PR branch:
+`index.json` unioned by `id` (25 entries), dropping
+`photoreal-human-22374d49`, which §10.33 had intentionally
+replaced — the naive union resurrected its dangling entry.
+PR #3 is mergeable again. The remaining §10.35 variants were
+published and probe-verified with the real packs:
+Meta-viseme talk `talking-human-meta-visemes-9cabec44`
+(CI 53154946481; 15 `viseme_*` channels, deltas 3–18 mm,
+segment phonemes resolve to Meta names, `viseme_sil` neutral;
+index `visemes: 15`); wave+smile
+`waving-human-smile-a6b708c8` (CI 53155065767; envelope peaks
+at the full preset 1.0/0.5/0.3 mid-clip with static weights 0 —
+the expression is animated, not frozen); ARKit+Microsoft talk
+`talking-human-arkit-visemes-db38353c` (CI 53155180007;
+94 morph keys, static ARKit smile 0.9/0.3/0.2 held while the
+22 Microsoft visemes animate on top). Gallery now has 28 models.
+
+### 10.37 ARKit expression presets completed (2026-12-31)
+
+The remaining ARKit presets (only smile had been real-pack
+verified, §10.34) were published as idle models via the
+`expression` + `faceunits` workflow inputs, each strict-valid
+and probe-verified against its preset map:
+sad `photoreal-arkit-sad-7cba4378` (CI 53155710937;
+mouthFrown 0.8 at 6.7 mm/864 verts, browInnerUp 0.65,
+mouthShrugLower 0.3), angry
+`photoreal-arkit-angry-ad2e0f7a` (CI 53155841927;
+browDown 1.0 at 7.0 mm, noseSneer 0.4, mouthPress 0.5,
+eyeSquint 0.4), surprised
+`photoreal-arkit-surprised-33cfeae3` (CI 53156002575;
+browOuterUp 0.7, browInnerUp 0.4, eyeWide 0.7, jawOpen 0.45
+at 38.7 mm, mouthFunnel 0.3). All preset weights match the
+map exactly and non-preset units sit at 0, so the full
+classic+ARKit expression matrix (4 presets × 2 channels) is
+now real-pack verified. Hygiene pass before publishing:
+gallery integrity audit clean (files present, SHA-256/sizes
+match for all 28 entries) and PR #3 confirmed mergeable
+against an unmoved `main`. Gallery now has 31 models.
+

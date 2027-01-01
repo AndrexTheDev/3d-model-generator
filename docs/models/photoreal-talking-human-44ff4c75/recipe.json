@@ -1,0 +1,18 @@
+{
+  "name": "Photoreal Talking Human",
+  "generator": "character",
+  "preset": "photoreal",
+  "seed": 11,
+  "params": {
+    "height": 1.78,
+    "weight": 0.5,
+    "muscle": 0.45,
+    "skin_color": "#c68863",
+    "hair_style": "short",
+    "outfit": "casual"
+  },
+  "animation": {
+    "clip": "talk",
+    "fps": 30
+  }
+}

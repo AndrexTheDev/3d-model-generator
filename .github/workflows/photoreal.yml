@@ -4,11 +4,13 @@ name: Generate photoreal human (MPFB2, experimental)
 # our parametric generator. Deliberately separate from generate.yml so the
 # default pipeline stays asset-free and unaffected.
 #
-# STATUS: first CI run GREEN (2026-12-31; install -> build -> strict
-# validate -> thumbnail -> artifact, run 53042795220). Still experimental:
-# rest pose only, hair/eyes/clothes need the MakeHuman system-assets pack
-# (not wired yet), and our animation clips are not retargeted to the
-# GameEngine rig. See docs/PIPELINE.md §10.9 (design) and §10.16 (first run).
+# STATUS: CI-verified end to end (install -> dressed build from the
+# official CC0 system-assets pack -> strict validate -> thumbnail ->
+# optional gallery publish). Bakes idle/walk/run/jump/wave/sit/dance/talk
+# clips procedurally onto the GameEngine rig, plus optional root motion
+# and facial expressions (morph targets). See docs/PIPELINE.md
+# §10.9 (design), §10.16 (first green run), §10.19-§10.35 (clips/
+# expressions/viseme mouth animation).
 
 on:
   workflow_dispatch:
@@ -25,6 +27,32 @@ on:
         description: "Body height in meters (1.2-2.2)"
         required: false
         default: "1.75"
+      expression:
+        description: "Facial expression (classic MPFB units; exported as morph targets)"
+        type: choice
+        options:
+          - neutral
+          - smile
+          - sad
+          - angry
+          - surprised
+        required: false
+        default: neutral
+      faceunits:
+        description: "Load ARKit faceunits01 morph channels (needs the pack download in setup; falls back to classic units)"
+        type: boolean
+        required: false
+        default: false
+      visemes:
+        description: "Viseme morph channels driving the talk-clip mouth (needs setup pack download; falls back gracefully)"
+        type: choice
+        options:
+          - none
+          - microsoft
+          - meta
+          - both
+        required: false
+        default: none
       recipe_json:
         description: "Optional full recipe JSON; overrides name/seed/height when set"
         required: false
@@ -62,6 +90,24 @@ jobs:
           path: .build/system-assets
           key: mpfb-system-assets-cc0-v1
 
+      - name: Cache MPFB faceunits01 pack zip
+        uses: actions/cache@v4
+        with:
+          path: .build/faceunits01
+          key: mpfb-faceunits01-v2
+
+      - name: Cache MPFB visemes01 pack zip
+        uses: actions/cache@v4
+        with:
+          path: .build/visemes01
+          key: mpfb-visemes01-v1
+
+      - name: Cache MPFB visemes02 pack zip
+        uses: actions/cache@v4
+        with:
+          path: .build/visemes02
+          key: mpfb-visemes02-v1
+
       - name: Download Blender (official portable build, checksum-verified)
         if: steps.cache-blender.outputs.cache-hit != 'true'
         env:
@@ -91,6 +137,9 @@ jobs:
           HUMAN_NAME: ${{ inputs.name }}
           HUMAN_SEED: ${{ inputs.seed }}
           HUMAN_HEIGHT: ${{ inputs.height }}
+          EXPRESSION: ${{ inputs.expression }}
+          FACEUNITS: ${{ inputs.faceunits }}
+          VISEME: ${{ inputs.visemes }}
         run: |
           set -euo pipefail
           if [ -n "$RECIPE_JSON" ]; then
@@ -118,6 +167,29 @@ jobs:
           print("recipe.json written from workflow inputs:", recipe["name"], "seed", seed, "height", height)
           PYEOF
           fi
+          # The expression/faceunits/visemes inputs apply to both recipe paths
+          # (explicit recipe_json wins unless also selected here).
+          python3 - <<'PYEOF'
+          import json, os
+          expr = (os.environ.get("EXPRESSION") or "neutral").strip().lower()
+          faceunits = (os.environ.get("FACEUNITS") or "").strip().lower() == "true"
+          visemes = (os.environ.get("VISEME") or "none").strip().lower()
+          if (expr and expr != "neutral") or faceunits or visemes != "none":
+              with open("recipe.json", encoding="utf-8") as fh:
+                  recipe = json.load(fh)
+              params = recipe.setdefault("params", {})
+              if expr and expr != "neutral":
+                  params["expression"] = expr
+                  print("expression input applied:", expr)
+              if faceunits:
+                  params["arkit_faceunits"] = True
+                  print("faceunits input applied: arkit_faceunits=True")
+              if visemes != "none":
+                  params["visemes"] = visemes
+                  print("visemes input applied:", visemes)
+              with open("recipe.json", "w", encoding="utf-8") as fh:
+                  json.dump(recipe, fh, indent=2)
+          PYEOF
           python3 -m json.tool recipe.json > /dev/null
           cat recipe.json
 
@@ -143,7 +215,7 @@ jobs:
         # Surface which assets the build attached (visible in annotations
         # even when logs cannot be fetched): skin/eyes/hair/clothes lines.
         run: |
-          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin|baked clip|texture|clip bake skipped)|MPFB_BUILD_OK" build.log \
+          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin|expression|faceunits|visemes|morph animation|baked clip|texture|clip bake skipped)|MPFB_BUILD_OK" build.log \
             | sed 's/%/%25/g' \
             | while IFS= read -r line; do echo "::warning::${line}"; done || true
 

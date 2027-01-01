@@ -160,6 +160,117 @@ def _clip_pose(clip, t):
         rot["spine_03"] = (0.0, 0.4 * spine, 0.0)
         rot["neck_01"] = (0.0, -0.35 * spine, 0.0)
         rot["head"] = (0.0, -0.30 * spine, 0.0)
+    elif clip == "wave":
+        # 2 s loop: right arm raises sideways (roll around +Y), forearm
+        # continues up, hand oscillates. Left arm hangs relaxed.
+        w = 2.0 * math.pi * t / 2.0
+
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        raise_amt = bump(t, 0.15, 0.45, 1.55, 1.85)
+        rot["upperarm_r"] = (0.0, -0.10 * raise_amt, 2.35 * raise_amt)
+        rot["lowerarm_r"] = (0.0, -0.15 * raise_amt, 0.55 * raise_amt)
+        rot["hand_r"] = (0.38 * raise_amt * math.sin(3.0 * w), 0.0, 0.20 * raise_amt)
+        rot["upperarm_l"] = (0.0, 0.015 * math.sin(w + 0.3), 0.06)
+        rot["lowerarm_l"] = (0.0, -0.18, 0.0)
+        rot["spine_03"] = (0.0, 0.012 * math.sin(w), -0.05 * raise_amt)
+        rot["neck_01"] = (0.10 * raise_amt, 0.02, -0.06 * raise_amt)
+        rot["head"] = (0.14 * raise_amt, 0.03, -0.09 * raise_amt)
+        rot["pelvis"] = (0.02 * math.sin(w), 0.0, 0.02 * raise_amt)
+    elif clip == "sit":
+        # 2 s loop: seated on an invisible chair (thighs horizontal, calves
+        # vertical, feet planted), forearms resting forward, breathing.
+        w = math.pi * t  # 2 s period (breathing + slow head drift)
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)
+
+        for side in ("l", "r"):
+            fwd(f"thigh_{side}", 1.45)
+            fwd(f"calf_{side}", -1.35)          # relative: calf abs ~vertical
+            fwd(f"foot_{side}", 0.10)
+            fwd(f"upperarm_{side}", 0.28)
+            fwd(f"lowerarm_{side}", 0.55)       # forearms angled down onto thighs
+            fwd(f"clavicle_{side}", 0.04)
+        loc["pelvis"] = (0.0, -0.45 + 0.004 * math.sin(w), 0.0)
+        rot["pelvis"] = (0.0, 0.06, 0.0)
+        rot["spine_02"] = (0.0, 0.08 + 0.008 * math.sin(w), 0.0)
+        rot["spine_03"] = (0.0, 0.04 + 0.012 * math.sin(w), 0.0)
+        rot["neck_01"] = (0.04 * math.sin(w * 0.5 + 0.7), -0.06, 0.0)
+        rot["head"] = (0.05 * math.sin(w * 0.5 + 0.7), -0.04, 0.0)
+    elif clip == "dance":
+        # 2 s loop: bounce on the beat (pelvis bob 2x/cycle), hip sway,
+        # alternating arm pumps, one overhead arm accent on beat two.
+        w = math.pi * t  # 2 s period base
+
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        accent = bump(t, 0.85, 1.15, 1.45, 1.75)  # right arm overhead accent
+        for side, ph in (("l", 2 * w), ("r", 2 * w + math.pi)):
+            rot[f"upperarm_{side}"] = (0.0, -(0.55 * math.sin(ph) + 0.35), 0.12 * math.sin(ph + 0.6))
+            rot[f"lowerarm_{side}"] = (0.0, -(0.95 + 0.25 * math.sin(ph + 0.8)), 0.0)
+            rot[f"thigh_{side}"] = (0.0, -(0.10 + 0.07 * math.sin(2 * w + 0.4)), 0.04 * math.sin(w))
+            rot[f"calf_{side}"] = (0.0, 0.18 + 0.10 * math.sin(2 * w + 0.4), 0.0)
+            rot[f"foot_{side}"] = (0.0, -(0.05 * math.sin(2 * w + 1.2)), 0.0)
+        # overhead accent overrides the right arm pump while active
+        if accent > 0.0:
+            yaw0, pitch0, roll0 = rot["upperarm_r"]
+            rot["upperarm_r"] = (yaw0, pitch0 * (1 - accent), roll0 * (1 - accent) + 2.30 * accent)
+            rot["lowerarm_r"] = (0.0, -0.35, 0.30 * accent)
+        rot["pelvis"] = (0.12 * math.sin(w), -0.04, 0.10 * math.sin(w))
+        loc["pelvis"] = (0.025 * math.sin(w), -0.03 + 0.028 * math.sin(2 * w + 0.5), 0.0)
+        rot["spine_02"] = (-0.10 * math.sin(w), 0.06 + 0.03 * math.sin(2 * w + 0.5), 0.0)
+        rot["spine_03"] = (-0.06 * math.sin(w + 0.4), 0.02 * math.sin(2 * w + 0.9), 0.05 * math.sin(w))
+        rot["neck_01"] = (0.05 * math.sin(w + 0.3), -0.04, 0.0)
+        rot["head"] = (0.08 * math.sin(w + 0.3), 0.055 * math.sin(2 * w + 0.5) - 0.03, 0.06 * math.sin(w))
+        rot["clavicle_l"] = (0.0, 0.04 * math.sin(2 * w + math.pi), 0.0)
+        rot["clavicle_r"] = (0.0, 0.04 * math.sin(2 * w), 0.0)
+    elif clip == "talk":
+        # 2 s loop: conversational head nods/drift with a gesturing right
+        # hand synced to the nods, calm left arm, idle breathing.
+        # (The game_engine rig has no jaw bone, so speech is sold by head
+        # and hand motion, not mouth movement.)
+        w = math.pi * t  # 2 s period
+        nod = math.sin(2 * w) + 0.5 * math.sin(4 * w + 1.0)
+        rot["head"] = (0.08 * math.sin(w + 0.4), 0.030 * nod - 0.015, 0.02 * math.sin(w + 1.1))
+        rot["neck_01"] = (0.04 * math.sin(w + 0.4), 0.015 * nod, 0.0)
+        rot["spine_03"] = (0.0, 0.012 * math.sin(w), 0.0)      # breathing (as idle)
+        rot["spine_02"] = (0.0, 0.008 * math.sin(w), 0.0)
+        # NB: the game_engine rest pose is an A-pose (~40 deg abduction), so
+        # the gesturing arm gets negative roll (adduction toward the body)
+        # to read as a waist-level conversational gesture, not a T-pose.
+        rot["upperarm_r"] = (0.0, -(0.35 + 0.10 * math.sin(w + 0.2)), -0.45)
+        rot["lowerarm_r"] = (0.0, -(0.50 + 0.18 * nod), 0.0)   # gesture pulses with nods
+        rot["hand_r"] = (0.12 * nod, 0.0, 0.0)
+        rot["upperarm_l"] = (0.0, 0.012 * math.sin(w + 0.3), 0.05)
+        rot["lowerarm_l"] = (0.0, -0.15, 0.0)
+        rot["pelvis"] = (0.006 * math.sin(w), 0.0, 0.0)
     elif clip == "walk":
         p = 2.0 * math.pi * t  # 1 s period, two steps
 
@@ -189,10 +300,147 @@ def _clip_pose(clip, t):
     return rot, loc
 
 
-_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9}
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.0,
+                   "sit": 2.0, "dance": 2.0, "talk": 2.0}
 
 
-def _bake_clip(armature_obj, clip="idle", fps=30):
+# --- Morph (shape-key) animation tracks for clips ------------------------ #
+# Microsoft viseme names (visemes01 pack).
+_MS_VISEMES = ["aa_02", "aa_ah_ax_01", "ao_03", "aw_09", "ay_11", "d_t_n_19",
+               "er_05", "ey_eh_uh_04", "f_v_18", "h_12", "k_g_ng_20", "l_14",
+               "ow_08", "oy_10", "p_b_m_21", "r_13", "sh_ch_jh_zh_16", "sil_00",
+               "s_z_15", "th_dh_17", "w_uw_07", "y_iy_ih_ix_06"]
+# Meta viseme names (visemes02 pack).
+_META_VISEMES = ["viseme_aa", "viseme_CH", "viseme_DD", "viseme_E", "viseme_FF",
+                 "viseme_I", "viseme_kk", "viseme_nn", "viseme_O", "viseme_PP",
+                 "viseme_RR", "viseme_sil", "viseme_SS", "viseme_TH", "viseme_U"]
+# Pseudo-speech segments for the talk clip: (microsoft, meta, t0, t1).
+# Raised-cosine bumps per segment; starts/ends on silence so the loop is clean.
+_SPEECH_SEGMENTS = [
+    ("sil_00", "viseme_sil", 0.00, 0.12),
+    ("aa_ah_ax_01", "viseme_aa", 0.12, 0.38),
+    ("ey_eh_uh_04", "viseme_E", 0.38, 0.58),
+    ("p_b_m_21", "viseme_PP", 0.58, 0.76),
+    ("aa_02", "viseme_O", 0.76, 0.98),
+    ("ow_08", "viseme_U", 0.98, 1.20),
+    ("d_t_n_19", "viseme_DD", 1.20, 1.38),
+    ("er_05", "viseme_RR", 1.38, 1.60),
+    ("aa_ah_ax_01", "viseme_aa", 1.60, 1.82),
+    ("sil_00", "viseme_sil", 1.82, 2.00),
+]
+# Classic + ARKit smile keys animated by the wave clip's smile ramp.
+_WAVE_SMILE_KEYS = ["mouth-corner-puller", "mouth-upward-retraction",
+                    "eye-left-slit", "eye-right-slit",
+                    "mouthSmileLeft", "mouthSmileRight",
+                    "cheekSquintLeft", "cheekSquintRight"]
+
+
+def _smoothstep(a, b, x):
+    if x <= a:
+        return 0.0
+    if x >= b:
+        return 1.0
+    u = (x - a) / (b - a)
+    return u * u * (3.0 - 2.0 * u)
+
+
+def _morph_values(clip, t, present):
+    """Shape-key values for procedural clip mouth/expression animation.
+
+    `present` is the set of shape-key names existing on the mesh. Returns
+    {key_name: value} for present keys only. Talk: pseudo-speech viseme
+    sequence (Microsoft set preferred, then Meta, then ARKit jaw/mouth
+    units as fallback). Wave: smile-ramp envelope (multiplier of each
+    key's static preset value, applied by the caller).
+    """
+    import math
+    if clip == "talk":
+        for idx in (0, 1):  # 0=microsoft names, 1=meta names
+            if any(seg[idx] in present for seg in _SPEECH_SEGMENTS):
+                vals = {}
+                for seg in _SPEECH_SEGMENTS:
+                    name = seg[idx]
+                    if name not in present:
+                        continue
+                    u = (t - seg[2]) / max(1e-6, seg[3] - seg[2])
+                    if 0.0 < u < 1.0:
+                        w = math.sin(math.pi * u) ** 1.5
+                        if w > vals.get(name, 0.0):
+                            vals[name] = w
+                return vals
+        vals = {}
+        voiced = 0.0
+        close = 0.0
+        for seg in _SPEECH_SEGMENTS:
+            u = (t - seg[2]) / max(1e-6, seg[3] - seg[2])
+            if 0.0 < u < 1.0:
+                w = math.sin(math.pi * u) ** 1.5
+                if seg[0] == "p_b_m_21":
+                    close = max(close, w)
+                elif seg[0] != "sil_00":
+                    voiced = max(voiced, w)
+        if "jawOpen" in present:
+            vals["jawOpen"] = 0.55 * voiced
+        if "mouthClose" in present:
+            vals["mouthClose"] = 0.7 * close
+        if "mouthFunnel" in present:
+            vals["mouthFunnel"] = 0.3 * voiced
+        return vals
+    if clip == "wave":
+        env = _smoothstep(0.3, 0.9, t) * (1.0 - _smoothstep(1.4, 1.9, t))
+        return {name: env for name in _WAVE_SMILE_KEYS if name in present}
+    return {}
+
+
+def _merge_glb_morph_animation(glb_path, keep_name):
+    """Merge separate morph-weight animations into the named clip animation.
+
+    Blender's exporter emits shape-key animation as its own glTF
+    animation (named after the mesh data), separate from the armature
+    clip. Viewers keyed on the clip name would miss the morphs, so fold
+    every other animation's channels/samplers into the clip animation
+    (sampler indices remapped; binary chunk untouched).
+    """
+    import json as _json
+    import struct as _struct
+    with open(glb_path, "rb") as fh:
+        data = fh.read()
+    if data[:4] != b"glTF":
+        return
+    json_len = _struct.unpack("<I", data[12:16])[0]
+    gltf = _json.loads(data[20:20 + json_len])
+    anims = gltf.get("animations") or []
+    if len(anims) < 2:
+        return
+    keep_idx = next((i for i, a in enumerate(anims) if a.get("name") == keep_name), 0)
+    keep = anims[keep_idx]
+    merged_channels = list(keep.get("channels", []))
+    merged_samplers = list(keep.get("samplers", []))
+    for i, anim in enumerate(anims):
+        if i == keep_idx:
+            continue
+        offset = len(merged_samplers)
+        merged_samplers.extend(anim.get("samplers", []))
+        for chan in anim.get("channels", []):
+            merged_channels.append({"sampler": chan["sampler"] + offset,
+                                    "target": chan["target"]})
+    keep["channels"] = merged_channels
+    keep["samplers"] = merged_samplers
+    gltf["animations"] = [keep]
+    json_bytes = _json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * ((4 - len(json_bytes) % 4) % 4)
+    rest = data[20 + json_len:]
+    total = 12 + 8 + len(json_bytes) + len(rest)
+    out = bytearray()
+    out += b"glTF" + _struct.pack("<II", 2, total)
+    out += _struct.pack("<I", len(json_bytes)) + b"JSON" + json_bytes
+    out += rest
+    with open(glb_path, "wb") as fh:
+        fh.write(bytes(out))
+    print(f"MPFB: merged morph animation into {keep_name!r} ({len(merged_channels)} channels)")
+
+
+def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False, mesh_obj=None):
     """Key a looping clip ("idle"/"walk") on the given armature.
 
     Rotations are composed as small armature-space axis deltas onto each
@@ -223,7 +471,23 @@ def _bake_clip(armature_obj, clip="idle", fps=30):
         raise RuntimeError("no known game_engine bones found on armature")
 
     bpy.context.scene.render.fps = fps
-    step = max(1, fps // 6) if clip == "idle" else 2
+    if clip in ("idle", "sit", "talk"):
+        step = max(1, fps // 6)
+    elif clip == "wave":
+        step = 3
+    else:
+        step = 2
+    # Root-motion travel (walk/run only): key the Root bone location along
+    # the armature-space forward axis (-Y), converted into the Root bone's
+    # local frame via its rest rotation (no axis guessing).
+    root_pb = pose_bones.get("Root")
+    root_dir_local = None
+    travel = 0.0
+    if root_motion and clip in ("walk", "run") and root_pb is not None:
+        from mathutils import Vector
+        speed = 1.4 if clip == "walk" else 3.2  # m/s nominal gait speed
+        travel = speed * duration
+        root_dir_local = root_pb.bone.matrix_local.to_3x3().inverted() @ Vector((0.0, -1.0, 0.0))
     frames = list(range(1, last_frame + 1, step))
     if frames[-1] != last_frame:
         frames.append(last_frame)
@@ -241,6 +505,40 @@ def _bake_clip(armature_obj, clip="idle", fps=30):
             if name in loc:
                 pb.location = loc[name]
                 pb.keyframe_insert("location", frame=frame)
+        if root_dir_local is not None:
+            root_pb.location = root_dir_local * (travel * (t / duration))
+            root_pb.keyframe_insert("location", frame=frame)
+
+    # Morph animation on the basemesh (talk visemes / wave smile ramp).
+    # Keyframed on the mesh's Key datablock; the glTF exporter turns this
+    # into a morph-weights animation channel. Wave values scale each
+    # key's static (preset) value; talk values are absolute.
+    if (mesh_obj is not None and mesh_obj.data is not None
+            and mesh_obj.data.shape_keys and clip in ("talk", "wave")):
+        _keys = mesh_obj.data.shape_keys.key_blocks
+        _present = set(_keys.keys())
+        _static = {kb.name: kb.value for kb in _keys}
+        if clip == "talk":
+            if any(n in _present for n in _MS_VISEMES):
+                _candidates = [n for n in _MS_VISEMES if n in _present]
+            elif any(n in _present for n in _META_VISEMES):
+                _candidates = [n for n in _META_VISEMES if n in _present]
+            else:
+                _candidates = [n for n in ("jawOpen", "mouthClose", "mouthFunnel")
+                               if n in _present]
+        else:
+            _candidates = [n for n in _WAVE_SMILE_KEYS if n in _present]
+        for _name in _candidates:
+            _kb = _keys[_name]
+            for _f in range(1, last_frame + 1):
+                _t = (_f - 1) / float(fps)
+                _v = _morph_values(clip, _t, _present).get(_name, 0.0)
+                _kb.value = (_static.get(_name, 0.0) * _v) if clip == "wave" else _v
+                _kb.keyframe_insert("value", frame=_f)
+            _v0 = _morph_values(clip, 0.0, _present).get(_name, 0.0)
+            _kb.value = (_static.get(_name, 0.0) * _v0) if clip == "wave" else _v0
+        if _candidates:
+            print(f"MPFB: morph animation for clip {clip!r} on keys {sorted(_candidates)}")
 
     action = bpy.data.actions.get(clip)
     if action is None and armature_obj.animation_data:
@@ -343,16 +641,161 @@ def main():
     except Exception as exc:
         print(f"MPFB: detail targets skipped ({exc})")
 
+    # Optional facial expression (recipe param "expression"): load classic
+    # MH expression-unit targets, bundled with MPFB under
+    # targets/expression/units/<ethnicity>/, as shape keys at preset
+    # weights. Like the macro details they export as morph targets with
+    # the preset weights as mesh weights, so the expression shows by
+    # default and game engines can re-pose it. Loaded BEFORE the height
+    # bake below, in the same key space as the macro details:
+    # Mesh.transform() scales mesh verts but NOT shape-key data, so any
+    # target loaded after the bake would land in the wrong space.
+    applied_expression = "neutral"
+    faceunit_count = 0
+    expression = str(params.get("expression", "neutral")).strip().lower()
+    # Optional ARKit faceunits (recipe param arkit_faceunits): when the
+    # faceunits01 pack is installed, its 52 morph channels replace the
+    # classic units below (loaded here pre-bake like the classic units;
+    # interpolated onto fitted children after fitting — see below).
+    _arkit_raw = params.get("arkit_faceunits", False)
+    arkit_wanted = (str(_arkit_raw).strip().lower() in ("1", "true", "yes")
+                    if isinstance(_arkit_raw, str) else bool(_arkit_raw))
+    use_arkit = False
+    if arkit_wanted:
+        try:
+            _FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            use_arkit = bool(_FaceService.is_faceunits01_installed(True))
+        except Exception as exc:
+            print(f"MPFB: faceunits01 probe unavailable ({exc})")
+        if not use_arkit:
+            print("MPFB: arkit_faceunits requested but faceunits01 pack not "
+                  "installed; falling back to classic expression units")
+    _EXPRESSIONS = {
+        "smile": [("mouth-corner-puller", 1.0), ("mouth-upward-retraction", 0.5),
+                  ("eye-left-slit", 0.3), ("eye-right-slit", 0.3)],
+        "sad": [("mouth-depression", 0.85), ("eyebrows-left-inner-up", 0.7),
+                ("eyebrows-right-inner-up", 0.7), ("mouth-compression", 0.3)],
+        "angry": [("eyebrows-left-down", 1.0), ("eyebrows-right-down", 1.0),
+                  ("nose-compression", 0.55), ("mouth-compression", 0.6),
+                  ("eye-left-slit", 0.35), ("eye-right-slit", 0.35)],
+        "surprised": [("eyebrows-left-up", 0.75), ("eyebrows-right-up", 0.75),
+                      ("mouth-open", 0.55), ("eye-left-opened-up", 0.6),
+                      ("eye-right-opened-up", 0.6)],
+    }
+    # ARKit equivalents (bare face-unit names = exported morph names).
+    _ARKIT_PRESETS = {
+        "smile": {"mouthSmileLeft": 0.9, "mouthSmileRight": 0.9,
+                  "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3,
+                  "eyeSquintLeft": 0.2, "eyeSquintRight": 0.2},
+        "sad": {"mouthFrownLeft": 0.8, "mouthFrownRight": 0.8,
+                "browInnerUp": 0.65, "mouthShrugLower": 0.3},
+        "angry": {"browDownLeft": 1.0, "browDownRight": 1.0,
+                  "noseSneerLeft": 0.4, "noseSneerRight": 0.4,
+                  "mouthPressLeft": 0.5, "mouthPressRight": 0.5,
+                  "eyeSquintLeft": 0.4, "eyeSquintRight": 0.4},
+        "surprised": {"browOuterUpLeft": 0.7, "browOuterUpRight": 0.7,
+                      "browInnerUp": 0.4, "eyeWideLeft": 0.7,
+                      "eyeWideRight": 0.7, "jawOpen": 0.45,
+                      "mouthFunnel": 0.3},
+    }
+    if expression in _EXPRESSIONS and not use_arkit:
+        try:
+            targets_root = LocationService.get_mpfb_data("targets")
+            skin_hex_tmp = str(params.get("skin_color", "#c68863"))
+            try:
+                _r, _g, _b = (int(skin_hex_tmp[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+                _lum = 0.2126 * _r + 0.7152 * _g + 0.0722 * _b
+            except Exception:
+                _lum = 0.55
+            eth_bucket = "african" if _lum < 0.30 else ("asian" if _lum < 0.48 else "caucasian")
+            loaded_units = []
+            for stem, weight in _EXPRESSIONS[expression]:
+                unit_path = None
+                for eth in (eth_bucket, "caucasian"):
+                    cand = os.path.join(targets_root, "expression", "units", eth,
+                                        stem + ".target.gz")
+                    if os.path.exists(cand):
+                        unit_path = cand
+                        break
+                if unit_path:
+                    TargetService.load_target(human, unit_path, weight=float(weight))
+                    loaded_units.append(stem)
+                else:
+                    print(f"MPFB: expression unit {stem!r} not found, skipped")
+            if loaded_units:
+                applied_expression = expression
+            print(f"MPFB: expression {expression!r} loaded "
+                  f"({len(loaded_units)} units, ethnicity {eth_bucket})")
+        except Exception as exc:
+            print(f"MPFB: expression load skipped ({exc})")
+    elif expression not in ("", "neutral", "none") and not use_arkit:
+        print(f"MPFB: unknown expression {expression!r}; exporting neutral")
+    if use_arkit:
+        applied_expression = expression if expression in _EXPRESSIONS else "neutral"
+        if applied_expression == "neutral" and expression not in ("", "neutral", "none"):
+            print(f"MPFB: unknown expression {expression!r}; exporting neutral ARKit channels")
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            FaceService.load_targets(human, load_microsoft_visemes=False,
+                                     load_meta_visemes=False, load_arkit_faceunits=True)
+            _preset = _ARKIT_PRESETS.get(applied_expression, {})
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _arkit_units = getattr(_face_mod, "ARKIT_FACEUNITS", None) or list(_preset.keys())
+            _keys = human.data.shape_keys
+            if _keys:
+                for _unit in _arkit_units:
+                    _kb = _keys.key_blocks.get(_unit)
+                    if _kb is not None:
+                        faceunit_count += 1
+                        if _unit in _preset:
+                            _kb.value = float(_preset[_unit])
+            print(f"MPFB: faceunits01 loaded ({faceunit_count} channels, "
+                  f"expression {applied_expression!r})")
+        except Exception as exc:
+            print(f"MPFB: faceunits01 load skipped ({exc})")
+
+    # Optional viseme morph channels (recipe param visemes =
+    # "microsoft" | "meta" | "both"): loaded pre-bake like the other
+    # morphs; the talk clip animates them (see _morph_values). Missing
+    # packs simply yield zero channels (bulk_load skips unresolved
+    # targets), so this never fails the build.
+    viseme_count = 0
+    visemes_mode = str(params.get("visemes", "")).strip().lower()
+    if visemes_mode in ("microsoft", "meta", "both"):
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            FaceService.load_targets(
+                human,
+                load_microsoft_visemes=visemes_mode in ("microsoft", "both"),
+                load_meta_visemes=visemes_mode in ("meta", "both"),
+                load_arkit_faceunits=False)
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _vkeys = human.data.shape_keys
+            if _vkeys:
+                _want = []
+                if visemes_mode in ("microsoft", "both"):
+                    _want += list(getattr(_face_mod, "MICROSOFT_VISEMES", []) or [])
+                if visemes_mode in ("meta", "both"):
+                    _want += list(getattr(_face_mod, "META_VISEMES", []) or [])
+                viseme_count = sum(1 for n in _want if n in _vkeys.key_blocks)
+            print(f"MPFB: visemes loaded ({viseme_count} channels, mode {visemes_mode!r})")
+            if not viseme_count:
+                print("MPFB: viseme pack(s) not installed; continuing without visemes")
+        except Exception as exc:
+            print(f"MPFB: viseme load skipped ({exc})")
+
     # --- Exact height ----------------------------------------------------- #
     # Bake the uniform height correction into the basemesh vertices BEFORE
     # rigging and asset fitting. (Object-level scale on the human alone
     # leaves rig/clothes/hair behind: observed hair displaced ~20 cm.)
     from mathutils import Matrix, Vector
+    height_scale = 1.0
     bpy.context.view_layer.update()
     corners = [human.matrix_world @ Vector(c) for c in human.bound_box]
     current_h = max(c.z for c in corners) - min(c.z for c in corners)
     if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
         s = height_m / current_h
+        height_scale = s
         human.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
         bpy.context.view_layer.update()
         print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
@@ -420,10 +863,11 @@ def main():
                 HumanService.add_mhclo_asset(path, human, asset_type=asset_type,
                                              material_type="GAMEENGINE")
                 print(f"MPFB: {asset_type} <- {fname}")
-                return
+                return True
             except Exception as exc:
                 print(f"MPFB: {asset_type} {fname} failed ({exc})")
         print(f"MPFB: {asset_type} skipped (assets not found in {subdir}/)")
+        return False
 
     try_asset(["low-poly.mhclo", "lowpoly.mhclo", "high-poly.mhclo"], "eyes", "Eyes")
     try_asset(["eyebrow001.mhclo"], "eyebrows", "Eyebrows")
@@ -449,23 +893,90 @@ def main():
     # The CC0 pack ships gendered suits and shoes only (no robe, dress or
     # armor). fancy/armor/dress/rogue/mage/scifi therefore fall back to the
     # closest suit. Our human blends gender=0.5 over a female-based
-    # basemesh, so female variants are tried first.
-    _elegant = ["female_elegantsuit01.mhclo", "male_elegantsuit01.mhclo"]
-    outfit_assets = {
-        "casual": ["female_casualsuit01.mhclo", "male_casualsuit01.mhclo",
-                   "female_casualsuit02.mhclo", "male_casualsuit02.mhclo"],
-        "sport": ["female_sportsuit01.mhclo", "male_casualsuit02.mhclo"],
-        "formal": list(_elegant),
-        "work": ["male_worksuit01.mhclo", "female_casualsuit02.mhclo"],
-        "fantasy": list(_elegant),
-        "armor": list(_elegant),
-        "dress": list(_elegant),
-        "scifi": ["male_casualsuit03.mhclo", "female_casualsuit02.mhclo"],
-        "rogue": list(_elegant),
-        "mage": list(_elegant),
-    }
-    try_asset(outfit_assets.get(str(params.get("outfit", "casual")), []), "clothes", "Clothes")
+    # basemesh, so female variants are tried first — unless the recipe has
+    # a beard, in which case the male cut is tried first (better fit).
+    def _gender_order(suffixes):
+        beard = str(params.get("beard", "none")).strip().lower()
+        prefixes = ("male_", "female_") if beard not in ("", "none", "0") else ("female_", "male_")
+        return [pre + suf for suf in suffixes for pre in prefixes]
 
+    outfit_suffixes = {
+        "casual": ["casualsuit01.mhclo", "casualsuit02.mhclo"],
+        "sport": ["sportsuit01.mhclo", "casualsuit02.mhclo"],
+        "formal": ["elegantsuit01.mhclo"],
+        "work": ["worksuit01.mhclo", "casualsuit02.mhclo"],
+        "fantasy": ["elegantsuit01.mhclo"],
+        "armor": ["elegantsuit01.mhclo"],
+        "dress": ["elegantsuit01.mhclo"],
+        "scifi": ["casualsuit03.mhclo", "casualsuit01.mhclo"],
+        "rogue": ["elegantsuit01.mhclo"],
+        "mage": ["elegantsuit01.mhclo"],
+    }
+    outfit_key = str(params.get("outfit", "casual"))
+    clothes_ok = try_asset(_gender_order(outfit_suffixes.get(outfit_key, [])), "clothes", "Clothes")
+    # Pack suits end at the ankles (bare feet in renders); add pack shoes
+    # for the pants outfits. (Formal/fantasy/etc. keep their own footwear
+    # look — sneakers with a blazer would clash.)
+    if clothes_ok and outfit_key in ("casual", "sport", "work", "scifi"):
+        try_asset(["shoes01.mhclo", "shoes02.mhclo"], "clothes", "Clothes")
+
+    # --- ARKit interpolation onto fitted children (optional) -------------- #
+    # FaceService.interpolate_targets() offsets from mesh verts, but our
+    # height bake scaled verts without scaling shape-key data, so its
+    # offsets would mix spaces (measured garbage). Interpolate manually
+    # in key space: offset = (key - BasisKey) * height_scale, applied to
+    # the fitted child verts (which live in scaled space).
+    if (arkit_wanted and use_arkit and faceunit_count) or viseme_count:
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            ClothesService = dynamic_import("mpfb.services.clothesservice", "ClothesService")
+            ObjectService = dynamic_import("mpfb.services.objectservice", "ObjectService")
+            Mhclo = dynamic_import("mpfb.entities.clothes.mhclo", "Mhclo")
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _arkit_units = set(getattr(_face_mod, "ARKIT_FACEUNITS", []) or [])
+            _arkit_units.update(getattr(_face_mod, "MICROSOFT_VISEMES", []) or [])
+            _arkit_units.update(getattr(_face_mod, "META_VISEMES", []) or [])
+            _basis_kb = human.data.shape_keys.key_blocks["Basis"]
+            _src_keys = [kb for kb in human.data.shape_keys.key_blocks
+                         if kb.name in _arkit_units]
+            _root = human.parent or human
+            _interp_children = 0
+            for _child in ObjectService.get_list_of_children(_root):
+                if _child == human or _child.type != "MESH":
+                    continue
+                _mhclo_path = ClothesService.find_clothes_absolute_path(_child)
+                if not _mhclo_path:
+                    continue
+                _mh = Mhclo()
+                _mh.load(_mhclo_path)
+                if not getattr(_mh, "verts", None):
+                    continue
+                if not _child.data.shape_keys:
+                    _child.shape_key_add(name="Basis", from_mix=False)
+                _child_keys = _child.data.shape_keys.key_blocks
+                for _src in _src_keys:
+                    if _src.name in _child_keys:
+                        continue
+                    _new_key = _child.shape_key_add(name=_src.name, from_mix=False)
+                    _new_key.value = _src.value
+                    _changed = False
+                    for _ci, _mapping in _mh.verts.items():
+                        if _ci >= len(_child.data.vertices):
+                            break
+                        _off = Vector((0.0, 0.0, 0.0))
+                        for _v, _w in zip(_mapping["verts"], _mapping["weights"]):
+                            if _v < len(_src.data):
+                                _off += (_src.data[_v].co - _basis_kb.data[_v].co) * (_w * height_scale)
+                        if _off.length > 0.0001:
+                            _new_key.data[_ci].co = _child.data.vertices[_ci].co + _off
+                            _changed = True
+                    if _changed:
+                        _interp_children += 1
+                    else:
+                        _child.shape_key_remove(_new_key)
+            print(f"MPFB: morphs interpolated to {_interp_children} child keys")
+        except Exception as exc:
+            print(f"MPFB: faceunits interpolation skipped ({exc})")
 
     # --- Export ------------------------------------------------------------ #
     export_root = human
@@ -590,11 +1101,19 @@ def main():
             fps = int(anim_cfg.get("fps", 30))
         except Exception:
             fps = 30
+    def _truthy(v):
+        if isinstance(v, str):
+            return v.strip().lower() in ("1", "true", "yes")
+        return bool(v)
+
+    root_motion = _truthy(recipe.get("root_motion")) or _truthy(params.get("root_motion"))
     export_armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     baked_duration = 0.0
     if export_armature is not None and clip in _CLIP_DURATIONS:
         try:
-            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps)
+            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps,
+                                    root_motion=root_motion,
+                                    mesh_obj=locals().get("export_basemesh"))
             baked_duration = _CLIP_DURATIONS[clip]
             print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
         except Exception as exc:
@@ -607,6 +1126,11 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB",
                               export_apply=True, export_yup=True)
+    if baked_clip:
+        try:
+            _merge_glb_morph_animation(glb_path, baked_clip)
+        except Exception as exc:
+            print(f"MPFB: animation merge skipped ({exc})")
 
     # NB: `rig` (the working armature) was deleted by the cleanup above;
     # touching it now would raise ReferenceError. The export armature is
@@ -630,7 +1154,10 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump clips baked procedurally (see PIPELINE §10.9/§10.19/§10.22-10.24).",
+        "expression": applied_expression,
+        "faceunits": faceunit_count,
+        "visemes": viseme_count,
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.35).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
@@ -639,6 +1166,10 @@ def main():
             "animations": ([{"name": baked_clip, "duration_seconds": baked_duration}]
                            if baked_clip else []),
             "draco": False,
+            "root_motion": bool(root_motion and baked_clip in ("walk", "run")),
+            "expression": applied_expression,
+            "faceunits": faceunit_count,
+            "visemes": viseme_count,
         },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:

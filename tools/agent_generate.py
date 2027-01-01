@@ -217,6 +217,38 @@ def _read_meta(out_dir):
     return {}
 
 
+# Built-in batch profiles: named default sets for repeatable agent runs.
+# Keys mirror CLI flags (generator/preset/animation/count/random_params/
+# thumbnail/publish/draco/name/params). Precedence: explicit CLI -->
+# --recipe file --> profile --> built-in defaults.
+PROFILES = {
+    "knight": {
+        "generator": "character", "preset": "high", "animation": "idle",
+        "params": {"outfit": "armor", "hair_style": "short", "beard": "short"},
+    },
+    "archmage": {
+        "generator": "character", "preset": "high", "animation": "idle",
+        "params": {"outfit": "mage", "hair_style": "long", "beard": "full",
+                   "glasses": "round"},
+    },
+    "overlander": {
+        "generator": "car", "preset": "high", "animation": "idle",
+        "params": {"style": "suv", "bullbar": True, "roof_box": True},
+    },
+    "forest-spirit": {
+        "generator": "creature", "preset": "medium", "animation": "idle",
+        "params": {"wings": "large", "mane": "long", "tail_style": "long",
+                   "horns": "antlers", "ears": "pointy"},
+    },
+    "creature-batch": {
+        "generator": "creature", "preset": "medium", "count": 6,
+        "random_params": True,
+    },
+    "game-ready": {"generator": "character", "preset": "low", "draco": True},
+    "smoke": {"generator": "sword", "preset": "low"},
+}
+
+
 def parse_args(argv):
     recipes_mod = load_recipes()
     p = argparse.ArgumentParser(
@@ -233,7 +265,8 @@ def parse_args(argv):
     p.add_argument("--draco", action="store_true", help="enable Draco compression in the build")
     p.add_argument("--recipe", default=None, help="existing recipe JSON file to build")
     p.add_argument("--out-dir", default=os.path.join("out", "agent-model"))
-    p.add_argument("--count", type=int, default=1, help="number of items (seeds seed..seed+count-1)")
+    p.add_argument("--count", type=int, default=None,
+                   help="number of items (seeds seed..seed+count-1); default 1 or profile count")
     p.add_argument("--random-params", action="store_true",
                    help="randomize params per item from spec ranges (seeded)")
     p.add_argument("--dry-run", action="store_true",
@@ -249,6 +282,10 @@ def parse_args(argv):
     p.add_argument("--timeout", type=int, default=900, help="per-subprocess timeout seconds")
     p.add_argument("--list-generators", action="store_true",
                    help="print generator/preset/clip overview as JSON and exit (no Blender needed)")
+    p.add_argument("--profile", metavar="NAME", default=None,
+                   help="built-in profile (see --list-profiles); CLI flags override it")
+    p.add_argument("--list-profiles", action="store_true",
+                   help="print built-in profiles as JSON and exit")
     p.add_argument("--doctor", action="store_true",
                    help="print environment report (python, bpy, blender) as JSON and exit")
     p.add_argument("--describe", metavar="GENERATOR", default=None,
@@ -323,6 +360,12 @@ def main(argv=None):
         payload = {"status": "ok", **describe_generator(recipes_mod, args.describe)}
         print(json.dumps(payload, indent=2))
         return 0
+    if args.list_profiles:
+        payload = {"status": "ok", "profiles": [
+            {"name": name, "profile": prof}
+            for name, prof in sorted(PROFILES.items())]}
+        print(json.dumps(payload, indent=2))
+        return 0
     env = detect_environment()
     started = time.time()
 
@@ -330,20 +373,36 @@ def main(argv=None):
     if args.recipe:
         with open(args.recipe, encoding="utf-8") as fh:
             base_recipe = recipes_mod.normalize_recipe(json.load(fh))
-    if args.random_params and base_recipe is not None:
+    profile = {}
+    if args.profile:
+        if args.profile not in PROFILES:
+            payload = {"status": "invalid_arguments", "environment": env,
+                       "error": f"unknown profile: {args.profile}",
+                       "profiles": sorted(PROFILES), "results": []}
+            print(json.dumps(payload, indent=2))
+            return 1
+        profile = PROFILES[args.profile]
+    random_params = bool(args.random_params or profile.get("random_params", False))
+    if random_params and base_recipe is not None:
         payload = {"status": "invalid_arguments", "environment": env,
-                   "error": "--random-params cannot be combined with --recipe", "results": []}
+                   "error": "random params cannot be combined with --recipe", "results": []}
         print(json.dumps(payload, indent=2))
         return 1
 
-    generator = args.generator or (base_recipe or {}).get("generator") or "character"
-    preset = args.preset or (base_recipe or {}).get("preset") or "medium"
+    generator = args.generator or (base_recipe or {}).get("generator") \
+        or profile.get("generator") or "character"
+    preset = args.preset or (base_recipe or {}).get("preset") \
+        or profile.get("preset") or "medium"
     base_seed = args.seed if args.seed is not None else (base_recipe or {}).get("seed", 42)
     base_params = dict((base_recipe or {}).get("params", {}))
     explicit_params = parse_set_items(args.set, args.params_json)
     base_clip = args.animation or (base_recipe or {}).get("animation", {}).get("clip") \
-        or base_params.get("animation") or "idle"
-    draco = bool(args.draco or (base_recipe or {}).get("draco", False))
+        or profile.get("animation") or base_params.get("animation") or "idle"
+    draco = bool(args.draco or profile.get("draco", False)
+                 or (base_recipe or {}).get("draco", False))
+    count = args.count if args.count is not None else int(profile.get("count", 1) or 1)
+    thumbnail = bool(args.thumbnail or profile.get("thumbnail", False))
+    publish = bool(args.publish or profile.get("publish", False))
 
     if not args.dry_run and env["mode"] == "none":
         payload = {"status": "environment_missing", "environment": env,
@@ -353,18 +412,20 @@ def main(argv=None):
         return 2
 
     results = []
-    for i in range(max(args.count, 1)):
+    for i in range(max(count, 1)):
         seed_i = base_seed + i
-        name_i = args.name or (base_recipe or {}).get("name") or f"{generator}-{seed_i}"
-        params_i = dict(base_params)
-        if args.random_params:
+        name_i = args.name or (base_recipe or {}).get("name") \
+            or profile.get("name") or f"{generator}-{seed_i}"
+        params_i = dict(profile.get("params", {}))
+        params_i.update(base_params)
+        if random_params:
             params_i = randomize_params(recipes_mod, generator, seed_i)
         params_i.update(explicit_params)
         clip_i = explicit_params.get("animation", base_clip)
         recipe = build_recipe(recipes_mod, generator=generator, preset=preset, name=name_i,
                               seed=seed_i, animation=clip_i, fps=args.fps,
                               params=params_i, draco=draco)
-        item_dir = args.out_dir if args.count == 1 else os.path.join(args.out_dir, f"item-{i:03d}")
+        item_dir = args.out_dir if count == 1 else os.path.join(args.out_dir, f"item-{i:03d}")
         os.makedirs(item_dir, exist_ok=True)
         recipe_path = os.path.join(item_dir, "recipe.json")
         with open(recipe_path, "w", encoding="utf-8") as fh:
@@ -401,13 +462,13 @@ def main(argv=None):
                     item["error"] = "; ".join(v["errors"][:5])
                     results.append(item)
                     continue
-            if args.thumbnail:
+            if thumbnail:
                 thumb = os.path.join(item_dir, "thumbnail.jpg")
                 run_thumbnail(env, item["files"]["blend"], thumb, args.thumb_angle,
                               args.thumb_frame, args.thumb_samples, 480,
                               min(args.timeout, 600))
                 item["files"]["thumbnail"] = thumb
-            if args.publish:
+            if publish:
                 entry = publish_item(item_dir, args.repo_root)
                 item["published_id"] = entry.get("id")
             item["status"] = "ok"

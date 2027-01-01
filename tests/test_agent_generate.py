@@ -174,5 +174,61 @@ class TestIntrospection(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(payload["status"], "invalid_arguments")
 
+
+class TestProfiles(unittest.TestCase):
+    def test_list_profiles(self):
+        code, payload = run_main(["--list-profiles"])
+        self.assertEqual(code, 0)
+        names = [p["name"] for p in payload["profiles"]]
+        self.assertIn("knight", names)
+        self.assertIn("smoke", names)
+        knight = next(p for p in payload["profiles"] if p["name"] == "knight")
+        self.assertEqual(knight["profile"]["generator"], "character")
+        self.assertEqual(knight["profile"]["params"]["outfit"], "armor")
+
+    def test_profile_params_valid_against_specs(self):
+        for name, prof in agent.PROFILES.items():
+            with self.subTest(profile=name):
+                gen = prof.get("generator", "character")
+                self.assertIn(gen, recipes.GENERATORS)
+                recipe = recipes.normalize_recipe({
+                    "generator": gen, "preset": prof.get("preset", "medium"),
+                    "params": dict(prof.get("params", {})),
+                })
+                for key, value in prof.get("params", {}).items():
+                    self.assertEqual(recipe["params"].get(key), value,
+                                     f"{name}.{key}={value!r} did not survive normalization")
+
+    def test_profile_dry_run_applies_params(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main(["--profile", "knight", "--dry-run", "--out-dir", tmp])
+            self.assertEqual(code, 0)
+            item = payload["results"][0]
+            self.assertEqual(item["generator"], "character")
+            self.assertEqual(item["preset"], "high")
+            self.assertEqual(item["params"]["outfit"], "armor")
+            self.assertEqual(item["params"]["beard"], "short")
+
+    def test_cli_overrides_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main([
+                "--profile", "knight", "--dry-run", "--preset", "low",
+                "--set", "outfit=casual", "--out-dir", tmp,
+            ])
+            self.assertEqual(code, 0)
+            item = payload["results"][0]
+            self.assertEqual(item["preset"], "low")
+            self.assertEqual(item["params"]["outfit"], "casual")
+
+    def test_profile_count_and_unknown_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main(["--profile", "creature-batch", "--dry-run", "--out-dir", tmp])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(payload["results"]), 6)
+        code, payload = run_main(["--profile", "no-such-profile", "--dry-run"])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "invalid_arguments")
+        self.assertIn("knight", payload["profiles"])
+
 if __name__ == "__main__":
     unittest.main()
