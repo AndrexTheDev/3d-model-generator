@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "./dist/${{ matrix.binary }}" --launcher-help | head -3
+          "./dist/${{ matrix.binary }}" --launcher-help
           "./dist/${{ matrix.binary }}" --list-generators > gens.json
           python3 -c "import json; d = json.load(open('gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
 
