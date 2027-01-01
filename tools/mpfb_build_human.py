@@ -211,6 +211,66 @@ def _clip_pose(clip, t):
         rot["spine_03"] = (0.0, 0.04 + 0.012 * math.sin(w), 0.0)
         rot["neck_01"] = (0.04 * math.sin(w * 0.5 + 0.7), -0.06, 0.0)
         rot["head"] = (0.05 * math.sin(w * 0.5 + 0.7), -0.04, 0.0)
+    elif clip == "dance":
+        # 2 s loop: bounce on the beat (pelvis bob 2x/cycle), hip sway,
+        # alternating arm pumps, one overhead arm accent on beat two.
+        w = math.pi * t  # 2 s period base
+
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        accent = bump(t, 0.85, 1.15, 1.45, 1.75)  # right arm overhead accent
+        for side, ph in (("l", 2 * w), ("r", 2 * w + math.pi)):
+            rot[f"upperarm_{side}"] = (0.0, -(0.55 * math.sin(ph) + 0.35), 0.12 * math.sin(ph + 0.6))
+            rot[f"lowerarm_{side}"] = (0.0, -(0.95 + 0.25 * math.sin(ph + 0.8)), 0.0)
+            rot[f"thigh_{side}"] = (0.0, -(0.10 + 0.07 * math.sin(2 * w + 0.4)), 0.04 * math.sin(w))
+            rot[f"calf_{side}"] = (0.0, 0.18 + 0.10 * math.sin(2 * w + 0.4), 0.0)
+            rot[f"foot_{side}"] = (0.0, -(0.05 * math.sin(2 * w + 1.2)), 0.0)
+        # overhead accent overrides the right arm pump while active
+        if accent > 0.0:
+            yaw0, pitch0, roll0 = rot["upperarm_r"]
+            rot["upperarm_r"] = (yaw0, pitch0 * (1 - accent), roll0 * (1 - accent) + 2.30 * accent)
+            rot["lowerarm_r"] = (0.0, -0.35, 0.30 * accent)
+        rot["pelvis"] = (0.12 * math.sin(w), -0.04, 0.10 * math.sin(w))
+        loc["pelvis"] = (0.025 * math.sin(w), -0.03 + 0.028 * math.sin(2 * w + 0.5), 0.0)
+        rot["spine_02"] = (-0.10 * math.sin(w), 0.06 + 0.03 * math.sin(2 * w + 0.5), 0.0)
+        rot["spine_03"] = (-0.06 * math.sin(w + 0.4), 0.02 * math.sin(2 * w + 0.9), 0.05 * math.sin(w))
+        rot["neck_01"] = (0.05 * math.sin(w + 0.3), -0.04, 0.0)
+        rot["head"] = (0.08 * math.sin(w + 0.3), 0.055 * math.sin(2 * w + 0.5) - 0.03, 0.06 * math.sin(w))
+        rot["clavicle_l"] = (0.0, 0.04 * math.sin(2 * w + math.pi), 0.0)
+        rot["clavicle_r"] = (0.0, 0.04 * math.sin(2 * w), 0.0)
+    elif clip == "talk":
+        # 2 s loop: conversational head nods/drift with a gesturing right
+        # hand synced to the nods, calm left arm, idle breathing.
+        # (The game_engine rig has no jaw bone, so speech is sold by head
+        # and hand motion, not mouth movement.)
+        w = math.pi * t  # 2 s period
+        nod = math.sin(2 * w) + 0.5 * math.sin(4 * w + 1.0)
+        rot["head"] = (0.08 * math.sin(w + 0.4), 0.030 * nod - 0.015, 0.02 * math.sin(w + 1.1))
+        rot["neck_01"] = (0.04 * math.sin(w + 0.4), 0.015 * nod, 0.0)
+        rot["spine_03"] = (0.0, 0.012 * math.sin(w), 0.0)      # breathing (as idle)
+        rot["spine_02"] = (0.0, 0.008 * math.sin(w), 0.0)
+        # NB: the game_engine rest pose is an A-pose (~40 deg abduction), so
+        # the gesturing arm gets negative roll (adduction toward the body)
+        # to read as a waist-level conversational gesture, not a T-pose.
+        rot["upperarm_r"] = (0.0, -(0.35 + 0.10 * math.sin(w + 0.2)), -0.45)
+        rot["lowerarm_r"] = (0.0, -(0.50 + 0.18 * nod), 0.0)   # gesture pulses with nods
+        rot["hand_r"] = (0.12 * nod, 0.0, 0.0)
+        rot["upperarm_l"] = (0.0, 0.012 * math.sin(w + 0.3), 0.05)
+        rot["lowerarm_l"] = (0.0, -0.15, 0.0)
+        rot["pelvis"] = (0.006 * math.sin(w), 0.0, 0.0)
     elif clip == "walk":
         p = 2.0 * math.pi * t  # 1 s period, two steps
 
@@ -240,7 +300,8 @@ def _clip_pose(clip, t):
     return rot, loc
 
 
-_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.0, "sit": 2.0}
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.0,
+                   "sit": 2.0, "dance": 2.0, "talk": 2.0}
 
 
 def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False):
@@ -274,7 +335,7 @@ def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False):
         raise RuntimeError("no known game_engine bones found on armature")
 
     bpy.context.scene.render.fps = fps
-    if clip in ("idle", "sit"):
+    if clip in ("idle", "sit", "talk"):
         step = max(1, fps // 6)
     elif clip == "wave":
         step = 3
@@ -706,7 +767,7 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit clips baked procedurally (see PIPELINE §10.19-§10.25).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.29).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {

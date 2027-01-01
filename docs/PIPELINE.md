@@ -777,3 +777,18 @@ clip. Default remains in-place (better for looping gallery previews);
 the meta `output.root_motion` flag records the mode. Clips loop with a
 teleport back to origin, as with the procedural pipeline's travel mode.
 
+### 10.29 MPFB dance + talk clips — clip set complete (2026-12-31)
+
+**Dance** (2 s): beat bounce (pelvis bob 2×/cycle + slight drop), hip
+sway/yaw, alternating arm pumps with bent elbows, a right-arm overhead
+accent on the second beat, knee bounce, head bob. **Talk** (2 s): head
+nods with slow yaw drift, breathing, and a right-hand gesture pulsing in
+sync with the nods; the game_engine rig has no jaw bone, so speech is
+sold by head/hand motion. One subtlety found while verifying talk: the
+rig's rest pose is an A-pose (~40° arm abduction), so the gesturing arm
+needs negative roll (adduction) to read as a waist-level gesture.
+
+The MPFB baker now supports the full procedural character clip list —
+idle, walk, run, jump, wave, sit, dance, talk — all strict-validated.
+Verified locally with three-quarter renders (dance accent, talk gesture).
+
