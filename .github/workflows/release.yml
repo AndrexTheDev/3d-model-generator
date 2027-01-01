@@ -251,11 +251,17 @@ jobs:
           IS_DRAFT: ${{ inputs.draft }}
           IS_PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          set -euo pipefail
+          set +e
           FLAGS=()
           if [ "$IS_DRAFT" = "true" ]; then FLAGS+=(--draft); fi
           if [ "$IS_PRERELEASE" = "true" ]; then FLAGS+=(--prerelease); fi
+          echo "creating release $RELEASE_TAG (draft=$IS_DRAFT prerelease=$IS_PRERELEASE) with assets:"
+          ls -la assets/
           gh release create "$RELEASE_TAG" assets/* \
             --title "ModelForge $RELEASE_VERSION" \
-            --notes-file release-notes.md "${FLAGS[@]}"
+            --notes-file release-notes.md "${FLAGS[@]}" > create.out 2> create.err; CREATE_EXIT=$?
+          echo "create_exit=$CREATE_EXIT"
+          cat create.out; cat create.err
+          tail -n 20 create.err | while IFS= read -r line; do echo "::error::$line"; done
+          if [ "$CREATE_EXIT" != 0 ]; then exit $CREATE_EXIT; fi
           gh release view "$RELEASE_TAG" --json url,isDraft,tagName -q '"release: \(.url) tag=\(.tagName) draft=\(.isDraft)"'
