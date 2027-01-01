@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "name": "Demo Hero (Low)",
+  "slug": "demo-hero-low",
+  "generator": "character",
+  "preset": "low",
+  "seed": 42,
+  "draco": false,
+  "animation": {
+    "clip": "idle",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.75,
+    "muscle": 0.45,
+    "body_weight": 0.35,
+    "head_size": 1.0,
+    "shoulder_width": 1.0,
+    "hip_width": 0.95,
+    "leg_ratio": 0.48,
+    "skin_tone": "#c68863",
+    "eye_color": "#4a3220",
+    "nose_size": 1.0,
+    "jaw_width": 1.0,
+    "hair_style": "short",
+    "hair_color": "#2b211c",
+    "hair_length": 0.5,
+    "beard": "none",
+    "glasses": "none",
+    "outfit": "casual",
+    "top_color": "#3f7fbf",
+    "bottom_color": "#2e3440",
+    "shoe_color": "#e8e8e8",
+    "root_motion": false,
+    "animation": "idle"
+  }
+}

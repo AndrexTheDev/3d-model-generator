@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "name": "Demo Hero (Low)",
+  "slug": "demo-hero-low",
+  "generator": "character",
+  "preset": "low",
+  "seed": 42,
+  "animation": {
+    "clip": "idle",
+    "fps": 30
+  },
+  "params": {
+    "height": 1.75,
+    "muscle": 0.45,
+    "body_weight": 0.35,
+    "head_size": 1.0,
+    "shoulder_width": 1.0,
+    "hip_width": 0.95,
+    "leg_ratio": 0.48,
+    "skin_tone": "#c68863",
+    "eye_color": "#4a3220",
+    "nose_size": 1.0,
+    "jaw_width": 1.0,
+    "hair_style": "short",
+    "hair_color": "#2b211c",
+    "hair_length": 0.5,
+    "beard": "none",
+    "glasses": "none",
+    "outfit": "casual",
+    "top_color": "#3f7fbf",
+    "bottom_color": "#2e3440",
+    "shoe_color": "#e8e8e8",
+    "root_motion": false,
+    "animation": "idle"
+  },
+  "recipe": {
+    "schema_version": 1,
+    "name": "Demo Hero (Low)",
+    "slug": "demo-hero-low",
+    "generator": "character",
+    "preset": "low",
+    "seed": 42,
+    "draco": false,
+    "animation": {
+      "clip": "idle",
+      "fps": 30
+    },
+    "params": {
+      "height": 1.75,
+      "muscle": 0.45,
+      "body_weight": 0.35,
+      "head_size": 1.0,
+      "shoulder_width": 1.0,
+      "hip_width": 0.95,
+      "leg_ratio": 0.48,
+      "skin_tone": "#c68863",
+      "eye_color": "#4a3220",
+      "nose_size": 1.0,
+      "jaw_width": 1.0,
+      "hair_style": "short",
+      "hair_color": "#2b211c",
+      "hair_length": 0.5,
+      "beard": "none",
+      "glasses": "none",
+      "outfit": "casual",
+      "top_color": "#3f7fbf",
+      "bottom_color": "#2e3440",
+      "shoe_color": "#e8e8e8",
+      "root_motion": false,
+      "animation": "idle"
+    }
+  },
+  "output": {
+    "triangles": 32648,
+    "target_triangles": 35000,
+    "meshes": [
+      {
+        "name": "Brow.L",
+        "triangles": 108
+      },
+      {
+        "name": "Brow.R",
+        "triangles": 108
+      },
+      {
+        "name": "Deltoid.L",
+        "triangles": 1472
+      },
+      {
+        "name": "Deltoid.R",
+        "triangles": 1472
+      },
+      {
+        "name": "Ear.L",
+        "triangles": 720
+      },
+      {
+        "name": "Ear.R",
+        "triangles": 720
+      },
+      {
+        "name": "Elbow.L",
+        "triangles": 1064
+      },
+      {
+        "name": "Elbow.R",
+        "triangles": 1064
+      },
+      {
+        "name": "Eye.L",
+        "triangles": 912
+      },
+      {
+        "name": "Eye.R",
+        "triangles": 912
+      },
+      {
+        "name": "Foot.L",
+        "triangles": 192
+      },
+      {
+        "name": "Foot.R",
+        "triangles": 192
+      },
+      {
+        "name": "Forearm.L",
+        "triangles": 624
+      },
+      {
+        "name": "Forearm.R",
+        "triangles": 624
+      },
+      {
+        "name": "Hair",
+        "triangles": 1152
+      },
+      {
+        "name": "Hand.L",
+        "triangles": 912
+      },
+      {
+        "name": "Hand.R",
+        "triangles": 912
+      },
+      {
+        "name": "Head",
+        "triangles": 1656
+      },
+      {
+        "name": "HipBand",
+        "triangles": 1216
+      },
+      {
+        "name": "Iris.L",
+        "triangles": 1064
+      },
+      {
+        "name": "Iris.R",
+        "triangles": 1064
+      },
+      {
+        "name": "Knee.L",
+        "triangles": 1064
+      },
+      {
+        "name": "Knee.R",
+        "triangles": 1064
+      },
+      {
+        "name": "Mouth",
+        "triangles": 256
+      },
+      {
+        "name": "Neck",
+        "triangles": 624
+      },
+      {
+        "name": "Nose",
+        "triangles": 600
+      },
+      {
+        "name": "Pelvis",
+        "triangles": 1216
+      },
+      {
+        "name": "Shin.L",
+        "triangles": 624
+      },
+      {
+        "name": "Shin.R",
+        "triangles": 624
+      },
+      {
+        "name": "Shirt",
+        "triangles": 1008
+      },
+      {
+        "name": "Shoe.L",
+        "triangles": 192
+      },
+      {
+        "name": "Shoe.R",
+        "triangles": 192
+      },
+      {
+        "name": "Sleeve.L",
+        "triangles": 624
+      },
+      {
+        "name": "Sleeve.R",
+        "triangles": 624
+      },
+      {
+        "name": "Thigh.L",
+        "triangles": 624
+      },
+      {
+        "name": "Thigh.R",
+        "triangles": 624
+      },
+      {
+        "name": "Thumb.L",
+        "triangles": 416
+      },
+      {
+        "name": "Thumb.R",
+        "triangles": 416
+      },
+      {
+        "name": "Torso",
+        "triangles": 1008
+      },
+      {
+        "name": "Trouser.L",
+        "triangles": 720
+      },
+      {
+        "name": "Trouser.R",
+        "triangles": 720
+      },
+      {
+        "name": "UpperArm.L",
+        "triangles": 624
+      },
+      {
+        "name": "UpperArm.R",
+        "triangles": 624
+      }
+    ],
+    "mesh_count": 43,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.R",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "shoulder.L",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L"
+    ],
+    "animations": [
+      "idle"
+    ],
+    "clip": "idle",
+    "frames": 121,
+    "fps": 30,
+    "duration_seconds": 4.0,
+    "draco": false,
+    "blender_version": "5.0.1"
+  }
+}
