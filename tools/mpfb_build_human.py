@@ -104,10 +104,62 @@ def _clip_pose(clip, t):
         rot["pelvis"] = (0.10 * math.sin(p), 0.05, 0.06 * math.sin(p))
         # flight: pelvis rises twice per cycle, dips at mid-stance
         loc["pelvis"] = (0.0, 0.05 * (0.5 + 0.5 * math.sin(2 * p + 1.2)) - 0.015, 0.0)
-        fwd("spine_02", 0.22 + 0.03 * math.sin(2 * p))       # forward lean
-        fwd("spine_03", 0.05 + 0.02 * math.sin(2 * p + 0.5))
-        rot["neck_01"] = (-0.04 * math.sin(p), 0.10, 0.0)    # gaze forward vs lean
-        rot["head"] = (-0.05 * math.sin(p), 0.08, 0.0)
+        rot["spine_02"] = (0.0, 0.22 + 0.03 * math.sin(2 * p), 0.0)  # forward lean
+        rot["spine_03"] = (0.0, 0.05 + 0.02 * math.sin(2 * p + 0.5), 0.0)
+        rot["neck_01"] = (-0.04 * math.sin(p), -0.10, 0.0)   # gaze forward vs lean
+        rot["head"] = (-0.05 * math.sin(p), -0.08, 0.0)
+    elif clip == "jump":
+        # 0.9 s in-place jump: stand -> crouch -> launch -> airborne tuck ->
+        # land/absorb -> stand. Phase bumps keep frame 1 == last frame.
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        crouch = bump(t, 0.02, 0.20, 0.30, 0.46)
+        launch = bump(t, 0.28, 0.37, 0.41, 0.50)
+        air = bump(t, 0.34, 0.46, 0.58, 0.70)
+        land = bump(t, 0.64, 0.74, 0.84, 0.90)
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, dt in (("l", 0.0), ("r", 0.03)):
+            tt = max(0.0, t - dt)
+            cr = bump(tt, 0.02, 0.20, 0.30, 0.46)
+            la = bump(tt, 0.28, 0.37, 0.41, 0.50)
+            ai = bump(tt, 0.34, 0.46, 0.58, 0.70)
+            ld = bump(tt, 0.64, 0.74, 0.84, 0.90)
+            thigh = 0.88 * cr - 0.35 * la + 0.55 * ai - 0.45 * ld
+            bend = 1.28 * cr + 0.10 * la + 0.95 * ai + 1.15 * ld
+            calf_abs = thigh - bend
+            foot_abs = 0.10 * cr - 0.95 * la - 0.35 * ai + 0.15 * ld
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)
+            fwd(f"foot_{side}", foot_abs - calf_abs)
+            arm = -0.50 * cr + 1.20 * la + 2.70 * ai + 0.50 * ld
+            elbow = 0.60 * cr + 0.15 * la + 0.25 * ai + 0.50 * ld
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)
+            fwd(f"clavicle_{side}", 0.10 * ai - 0.05 * cr)
+        pelvis_drop = -0.30 * crouch + 0.06 * launch + 0.30 * air - 0.20 * land
+        loc["pelvis"] = (0.0, pelvis_drop, 0.0)
+        rot["pelvis"] = (0.0, 0.12 * crouch - 0.04 * launch + 0.10 * air + 0.10 * land, 0.0)
+        spine = 0.35 * crouch - 0.08 * launch + 0.10 * air + 0.30 * land
+        rot["spine_02"] = (0.0, spine, 0.0)
+        rot["spine_03"] = (0.0, 0.4 * spine, 0.0)
+        rot["neck_01"] = (0.0, -0.35 * spine, 0.0)
+        rot["head"] = (0.0, -0.30 * spine, 0.0)
     elif clip == "walk":
         p = 2.0 * math.pi * t  # 1 s period, two steps
 
@@ -128,16 +180,16 @@ def _clip_pose(clip, t):
             fwd(f"upperarm_{side}", arm)
             fwd(f"lowerarm_{side}", elbow)                   # relative to upper arm
             fwd(f"clavicle_{side}", 0.03 * math.sin(ph + math.pi))
-        rot["pelvis"] = (0.07 * math.sin(p), -0.02, 0.045 * math.sin(p))
+        rot["pelvis"] = (0.07 * math.sin(p), 0.02, 0.045 * math.sin(p))
         loc["pelvis"] = (0.0, 0.012 * (0.5 + 0.5 * math.sin(2 * p + 0.6)) - 0.002, 0.0)
-        fwd("spine_02", 0.05 + 0.02 * math.sin(2 * p))
-        fwd("spine_03", 0.02 * math.sin(2 * p))              # relative extra lean osc
-        rot["neck_01"] = (-0.03 * math.sin(p), 0.04, 0.0)
-        rot["head"] = (-0.04 * math.sin(p), 0.03, 0.0)
+        rot["spine_02"] = (0.0, 0.05 + 0.02 * math.sin(2 * p), 0.0)
+        rot["spine_03"] = (0.0, 0.02 * math.sin(2 * p), 0.0)
+        rot["neck_01"] = (-0.03 * math.sin(p), -0.04, 0.0)
+        rot["head"] = (-0.04 * math.sin(p), -0.03, 0.0)
     return rot, loc
 
 
-_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7}
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9}
 
 
 def _bake_clip(armature_obj, clip="idle", fps=30):
@@ -578,7 +630,7 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run clips baked procedurally; jump retargeting not wired yet (see PIPELINE §10.9/§10.19/§10.22/§10.23).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump clips baked procedurally (see PIPELINE §10.9/§10.19/§10.22-10.24).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {

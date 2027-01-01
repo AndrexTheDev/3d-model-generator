@@ -701,3 +701,21 @@ counter-stabilization. Verified locally with side-view renders at four
 cycle phases (stride, toe-off and flight read correctly) and strict
 validation (~0.73 s). Jump remains unimplemented.
 
+### 10.24 MPFB jump cycle + spine-lean sign correction (2026-12-31)
+
+Added a **jump** clip: 0.9 s in-place vertical jump built from smooth
+phase bumps — stand → crouch (hips/knees flex, torso folds forward,
+arms swing back) → launch (extension + plantarflexion, arms drive
+overhead) → airborne tuck → land/absorb → stand. The pelvis rides a
+vertical bone-offset curve (−0.30 m crouch … +0.30 m apex) so feet plant
+at crouch/land and clear the ground in flight. Verified locally with
+side-view renders (crouch and apex read correctly).
+
+Reviewing those renders also caught a latent bug in walk/run: for the
+up-pointing spine bones, forward lean is a *positive* pitch around the
+armature X axis, but the specs applied the leg convention (negative).
+Walk's error was negligible (0.05 rad), run's lean was backwards
+(−0.22 rad). All spine/neck/head pitches in walk/run/jump are now
+signed consistently (lean +, gaze counter −), verified by re-renders.
+The runner gallery entry was re-published with the fix.
+
