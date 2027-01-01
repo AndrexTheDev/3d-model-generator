@@ -689,3 +689,15 @@ Known limits: in-place only (no root travel); the elegant suit's skirt
 clips at stride extremes — use pants outfits (casual) for walking;
 run/jump clips are not baked yet.
 
+### 10.23 MPFB run cycle baked (2026-12-31)
+
+Added a **run** clip to the procedural baker: 0.7 s cycle (two steps +
+flight phases) at 30 fps. Compared to walk (§10.22): thigh swing ±0.85 rad,
+knee flexion peaks ~1.5 rad in swing-through (heel kick) and is lower at
+contact, stronger toe-off flick, arm counter-swing ±0.65 rad with bent
+"runner's L" elbows (~1.05 rad), pelvis yaw/roll plus a twice-per-cycle
+vertical bob (flight), ~0.22 rad forward torso lean with head
+counter-stabilization. Verified locally with side-view renders at four
+cycle phases (stride, toe-off and flight read correctly) and strict
+validation (~0.73 s). Jump remains unimplemented.
+

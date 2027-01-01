@@ -81,6 +81,33 @@ def _clip_pose(clip, t):
             "lowerarm_r": (0.0, 0.010 * s(0.8), 0.0),
             "pelvis": (0.006 * s(), 0.0, 0.0),
         }
+    elif clip == "run":
+        p = 2.0 * math.pi * t / 0.7  # 0.7 s cycle, two steps + flight phases
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)  # forward swing = -pitch around +X
+
+        for side, ph in (("l", p), ("r", p + math.pi)):
+            thigh = 0.85 * math.sin(ph)
+            swing = max(0.0, math.sin(ph + 1.1))             # swing-through window
+            bend = 0.25 + 1.30 * swing ** 2.2                # heel kick, backward+
+            calf_abs = thigh - bend
+            foot_abs = -0.15 + 0.35 * math.sin(ph + 2.8)     # toe-off / strike flick
+            fwd(f"thigh_{side}", thigh)
+            fwd(f"calf_{side}", calf_abs - thigh)
+            fwd(f"foot_{side}", foot_abs - calf_abs)
+            arm = -0.65 * math.sin(ph)                       # counter-swing, bigger
+            elbow = 1.05 + 0.25 * math.sin(ph + 0.4)         # runner's L arms
+            fwd(f"upperarm_{side}", arm)
+            fwd(f"lowerarm_{side}", elbow)
+            fwd(f"clavicle_{side}", 0.05 * math.sin(ph + math.pi))
+        rot["pelvis"] = (0.10 * math.sin(p), 0.05, 0.06 * math.sin(p))
+        # flight: pelvis rises twice per cycle, dips at mid-stance
+        loc["pelvis"] = (0.0, 0.05 * (0.5 + 0.5 * math.sin(2 * p + 1.2)) - 0.015, 0.0)
+        fwd("spine_02", 0.22 + 0.03 * math.sin(2 * p))       # forward lean
+        fwd("spine_03", 0.05 + 0.02 * math.sin(2 * p + 0.5))
+        rot["neck_01"] = (-0.04 * math.sin(p), 0.10, 0.0)    # gaze forward vs lean
+        rot["head"] = (-0.05 * math.sin(p), 0.08, 0.0)
     elif clip == "walk":
         p = 2.0 * math.pi * t  # 1 s period, two steps
 
@@ -110,7 +137,7 @@ def _clip_pose(clip, t):
     return rot, loc
 
 
-_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0}
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7}
 
 
 def _bake_clip(armature_obj, clip="idle", fps=30):
@@ -551,7 +578,7 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk clips baked procedurally; run/jump retargeting not wired yet (see PIPELINE §10.9/§10.19/§10.22).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run clips baked procedurally; jump retargeting not wired yet (see PIPELINE §10.9/§10.19/§10.22/§10.23).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
