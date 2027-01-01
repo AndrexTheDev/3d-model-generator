@@ -176,4 +176,87 @@ print('ASSETS_INSTALL_OK')
   echo "setup_mpfb: system assets installed"
 fi
 
+# --- FaceUnits01 pack (ARKit facial morphs, optional) --------------------- #
+# 52 facial shape-key targets used when a recipe sets arkit_faceunits.
+# Optional: every failure here only warns (the builder falls back to the
+# classic expression units that ship with the extension).
+# Optional env:
+#   MPFB_FACEUNITS_ZIP     use this local zip instead of downloading
+#   MPFB_SKIP_FACEUNITS=1  skip entirely
+FACEUNITS_URLS=(
+  "https://files.makehumancommunity.org/asset_packs/faceunits01/faceunits01.zip"
+  "https://files1.makehumancommunity.org/asset_packs/faceunits01/faceunits01.zip"
+  "https://files.makehumancommunity.org/asset_packs/faceunits01/faceunits01_cc0.zip"
+  "https://files1.makehumancommunity.org/asset_packs/faceunits01/faceunits01_cc0.zip"
+)
+FACEUNITS_DIR="$(cd "$WORK_ABS/.." && pwd)/faceunits01"
+FACEUNITS_ZIP="$FACEUNITS_DIR/faceunits01.zip"
+FACEUNITS_ZIP_ABS=""
+mkdir -p "$FACEUNITS_DIR"
+
+if [ "${MPFB_SKIP_FACEUNITS:-0}" = "1" ]; then
+  echo "::warning::MPFB_SKIP_FACEUNITS=1 - skipping faceunits01 pack (arkit_faceunits unavailable)"
+elif [ -n "${MPFB_FACEUNITS_ZIP:-}" ]; then
+  FACEUNITS_ZIP_ABS="$(cd "$(dirname "$MPFB_FACEUNITS_ZIP")" && pwd)/$(basename "$MPFB_FACEUNITS_ZIP")"
+  if [ ! -f "$FACEUNITS_ZIP_ABS" ]; then
+    echo "::warning::MPFB_FACEUNITS_ZIP not found: $FACEUNITS_ZIP_ABS (continuing without faceunits01)"
+    FACEUNITS_ZIP_ABS=""
+  else
+    echo "Using local faceunits01 zip: $FACEUNITS_ZIP_ABS"
+  fi
+elif [ -s "$FACEUNITS_ZIP" ]; then
+  FACEUNITS_ZIP_ABS="$FACEUNITS_ZIP"
+  echo "Using cached faceunits01 zip: $FACEUNITS_ZIP_ABS"
+else
+  for url in "${FACEUNITS_URLS[@]}"; do
+    echo "Trying faceunits01 download: $url"
+    if curl -fsSL --retry 2 --connect-timeout 30 -o "$FACEUNITS_ZIP.tmp" "$url"; then
+      mv "$FACEUNITS_ZIP.tmp" "$FACEUNITS_ZIP"
+      FACEUNITS_ZIP_ABS="$FACEUNITS_ZIP"
+      echo "faceunits01 downloaded from $url"
+      break
+    fi
+    echo "::warning::faceunits01 download failed: $url"
+  done
+  if [ -n "$FACEUNITS_ZIP_ABS" ]; then
+    ls -lh "$FACEUNITS_ZIP_ABS"
+  else
+    echo "::warning::faceunits01 pack unavailable (all URLs failed); arkit_faceunits will fall back to classic units"
+  fi
+fi
+
+if [ -n "$FACEUNITS_ZIP_ABS" ]; then
+  FACEUNITS_ZIP_ABS="$FACEUNITS_ZIP_ABS" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os, importlib, sys
+zip_path = os.environ['FACEUNITS_ZIP_ABS']
+try:
+    bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
+except Exception:
+    pass
+mod = None
+for name in list(sys.modules):
+    if name.endswith('mpfb.services.assetservice'):
+        mod = importlib.import_module(name)
+        break
+if mod is None:
+    mod = importlib.import_module('bl_ext.user_default.mpfb.services.assetservice')
+AssetService = mod.AssetService
+loc = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.locationservice')
+LocationService = loc.LocationService
+target = LocationService.get_user_data()
+ok, err, fixed, details = AssetService.install_asset_pack_zip(zip_path, target, 'INSTALL')
+print('FACEUNITS_INSTALL', ok, err, fixed, details)
+ts = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.targetservice')
+print('FACEUNITS_PROBE cheekPuff:', ts.TargetService.target_full_path('cheekPuff'))
+print('FACEUNITS_INSTALL_OK')
+" > faceunits.log 2>&1
+  if grep -q FACEUNITS_INSTALL_OK faceunits.log; then
+    grep -E "FACEUNITS_INSTALL |FACEUNITS_PROBE" faceunits.log || true
+    echo "setup_mpfb: faceunits01 install attempted"
+  else
+    echo "::warning::faceunits01 install failed (continuing without it)"
+    tail -5 faceunits.log || true
+  fi
+fi
+
 echo "setup_mpfb: MPFB2 installed into $BLENDER_BIN"

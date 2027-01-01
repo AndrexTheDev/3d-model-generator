@@ -480,11 +480,29 @@ def main():
     # weights. Like the macro details they export as morph targets with
     # the preset weights as mesh weights, so the expression shows by
     # default and game engines can re-pose it. Loaded BEFORE the height
-    # bake below so Mesh.transform() scales the key coordinates together
-    # with the Basis. (The ARKit faceunits01 pack would give 52 channels,
-    # but it is a separate download; the classic units need no pack.)
+    # bake below, in the same key space as the macro details:
+    # Mesh.transform() scales mesh verts but NOT shape-key data, so any
+    # target loaded after the bake would land in the wrong space.
     applied_expression = "neutral"
+    faceunit_count = 0
     expression = str(params.get("expression", "neutral")).strip().lower()
+    # Optional ARKit faceunits (recipe param arkit_faceunits): when the
+    # faceunits01 pack is installed, its 52 morph channels replace the
+    # classic units below (loaded here pre-bake like the classic units;
+    # interpolated onto fitted children after fitting — see below).
+    _arkit_raw = params.get("arkit_faceunits", False)
+    arkit_wanted = (str(_arkit_raw).strip().lower() in ("1", "true", "yes")
+                    if isinstance(_arkit_raw, str) else bool(_arkit_raw))
+    use_arkit = False
+    if arkit_wanted:
+        try:
+            _FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            use_arkit = bool(_FaceService.is_faceunits01_installed(True))
+        except Exception as exc:
+            print(f"MPFB: faceunits01 probe unavailable ({exc})")
+        if not use_arkit:
+            print("MPFB: arkit_faceunits requested but faceunits01 pack not "
+                  "installed; falling back to classic expression units")
     _EXPRESSIONS = {
         "smile": [("mouth-corner-puller", 1.0), ("mouth-upward-retraction", 0.5),
                   ("eye-left-slit", 0.3), ("eye-right-slit", 0.3)],
@@ -497,7 +515,23 @@ def main():
                       ("mouth-open", 0.55), ("eye-left-opened-up", 0.6),
                       ("eye-right-opened-up", 0.6)],
     }
-    if expression in _EXPRESSIONS:
+    # ARKit equivalents (bare face-unit names = exported morph names).
+    _ARKIT_PRESETS = {
+        "smile": {"mouthSmileLeft": 0.9, "mouthSmileRight": 0.9,
+                  "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3,
+                  "eyeSquintLeft": 0.2, "eyeSquintRight": 0.2},
+        "sad": {"mouthFrownLeft": 0.8, "mouthFrownRight": 0.8,
+                "browInnerUp": 0.65, "mouthShrugLower": 0.3},
+        "angry": {"browDownLeft": 1.0, "browDownRight": 1.0,
+                  "noseSneerLeft": 0.4, "noseSneerRight": 0.4,
+                  "mouthPressLeft": 0.5, "mouthPressRight": 0.5,
+                  "eyeSquintLeft": 0.4, "eyeSquintRight": 0.4},
+        "surprised": {"browOuterUpLeft": 0.7, "browOuterUpRight": 0.7,
+                      "browInnerUp": 0.4, "eyeWideLeft": 0.7,
+                      "eyeWideRight": 0.7, "jawOpen": 0.45,
+                      "mouthFunnel": 0.3},
+    }
+    if expression in _EXPRESSIONS and not use_arkit:
         try:
             targets_root = LocationService.get_mpfb_data("targets")
             skin_hex_tmp = str(params.get("skin_color", "#c68863"))
@@ -527,19 +561,44 @@ def main():
                   f"({len(loaded_units)} units, ethnicity {eth_bucket})")
         except Exception as exc:
             print(f"MPFB: expression load skipped ({exc})")
-    elif expression not in ("", "neutral", "none"):
+    elif expression not in ("", "neutral", "none") and not use_arkit:
         print(f"MPFB: unknown expression {expression!r}; exporting neutral")
+    if use_arkit:
+        applied_expression = expression if expression in _EXPRESSIONS else "neutral"
+        if applied_expression == "neutral" and expression not in ("", "neutral", "none"):
+            print(f"MPFB: unknown expression {expression!r}; exporting neutral ARKit channels")
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            FaceService.load_targets(human, load_microsoft_visemes=False,
+                                     load_meta_visemes=False, load_arkit_faceunits=True)
+            _preset = _ARKIT_PRESETS.get(applied_expression, {})
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _arkit_units = getattr(_face_mod, "ARKIT_FACEUNITS", None) or list(_preset.keys())
+            _keys = human.data.shape_keys
+            if _keys:
+                for _unit in _arkit_units:
+                    _kb = _keys.key_blocks.get(_unit)
+                    if _kb is not None:
+                        faceunit_count += 1
+                        if _unit in _preset:
+                            _kb.value = float(_preset[_unit])
+            print(f"MPFB: faceunits01 loaded ({faceunit_count} channels, "
+                  f"expression {applied_expression!r})")
+        except Exception as exc:
+            print(f"MPFB: faceunits01 load skipped ({exc})")
 
     # --- Exact height ----------------------------------------------------- #
     # Bake the uniform height correction into the basemesh vertices BEFORE
     # rigging and asset fitting. (Object-level scale on the human alone
     # leaves rig/clothes/hair behind: observed hair displaced ~20 cm.)
     from mathutils import Matrix, Vector
+    height_scale = 1.0
     bpy.context.view_layer.update()
     corners = [human.matrix_world @ Vector(c) for c in human.bound_box]
     current_h = max(c.z for c in corners) - min(c.z for c in corners)
     if current_h > 1e-6 and abs(current_h - height_m) > 0.005:
         s = height_m / current_h
+        height_scale = s
         human.data.transform(Matrix.Diagonal((s, s, s, 1.0)))
         bpy.context.view_layer.update()
         print(f"MPFB: scaled to recipe height {height_m:.2f} m (was {current_h:.2f} m)")
@@ -664,6 +723,61 @@ def main():
     if clothes_ok and outfit_key in ("casual", "sport", "work", "scifi"):
         try_asset(["shoes01.mhclo", "shoes02.mhclo"], "clothes", "Clothes")
 
+    # --- ARKit interpolation onto fitted children (optional) -------------- #
+    # FaceService.interpolate_targets() offsets from mesh verts, but our
+    # height bake scaled verts without scaling shape-key data, so its
+    # offsets would mix spaces (measured garbage). Interpolate manually
+    # in key space: offset = (key - BasisKey) * height_scale, applied to
+    # the fitted child verts (which live in scaled space).
+    if arkit_wanted and use_arkit and faceunit_count:
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            ClothesService = dynamic_import("mpfb.services.clothesservice", "ClothesService")
+            ObjectService = dynamic_import("mpfb.services.objectservice", "ObjectService")
+            Mhclo = dynamic_import("mpfb.entities.clothes.mhclo", "Mhclo")
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _arkit_units = set(getattr(_face_mod, "ARKIT_FACEUNITS", []) or [])
+            _basis_kb = human.data.shape_keys.key_blocks["Basis"]
+            _src_keys = [kb for kb in human.data.shape_keys.key_blocks
+                         if kb.name in _arkit_units]
+            _root = human.parent or human
+            _interp_children = 0
+            for _child in ObjectService.get_list_of_children(_root):
+                if _child == human or _child.type != "MESH":
+                    continue
+                _mhclo_path = ClothesService.find_clothes_absolute_path(_child)
+                if not _mhclo_path:
+                    continue
+                _mh = Mhclo()
+                _mh.load(_mhclo_path)
+                if not getattr(_mh, "verts", None):
+                    continue
+                if not _child.data.shape_keys:
+                    _child.shape_key_add(name="Basis", from_mix=False)
+                _child_keys = _child.data.shape_keys.key_blocks
+                for _src in _src_keys:
+                    if _src.name in _child_keys:
+                        continue
+                    _new_key = _child.shape_key_add(name=_src.name, from_mix=False)
+                    _new_key.value = _src.value
+                    _changed = False
+                    for _ci, _mapping in _mh.verts.items():
+                        if _ci >= len(_child.data.vertices):
+                            break
+                        _off = Vector((0.0, 0.0, 0.0))
+                        for _v, _w in zip(_mapping["verts"], _mapping["weights"]):
+                            if _v < len(_src.data):
+                                _off += (_src.data[_v].co - _basis_kb.data[_v].co) * (_w * height_scale)
+                        if _off.length > 0.0001:
+                            _new_key.data[_ci].co = _child.data.vertices[_ci].co + _off
+                            _changed = True
+                    if _changed:
+                        _interp_children += 1
+                    else:
+                        _child.shape_key_remove(_new_key)
+            print(f"MPFB: faceunits interpolated to {_interp_children} child keys")
+        except Exception as exc:
+            print(f"MPFB: faceunits interpolation skipped ({exc})")
 
     # --- Export ------------------------------------------------------------ #
     export_root = human
@@ -835,7 +949,8 @@ def main():
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
         "expression": applied_expression,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.31).",
+        "faceunits": faceunit_count,
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.34).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
@@ -846,6 +961,7 @@ def main():
             "draco": False,
             "root_motion": bool(root_motion and baked_clip in ("walk", "run")),
             "expression": applied_expression,
+            "faceunits": faceunit_count,
         },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:
