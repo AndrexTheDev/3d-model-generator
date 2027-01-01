@@ -474,6 +474,62 @@ def main():
     except Exception as exc:
         print(f"MPFB: detail targets skipped ({exc})")
 
+    # Optional facial expression (recipe param "expression"): load classic
+    # MH expression-unit targets, bundled with MPFB under
+    # targets/expression/units/<ethnicity>/, as shape keys at preset
+    # weights. Like the macro details they export as morph targets with
+    # the preset weights as mesh weights, so the expression shows by
+    # default and game engines can re-pose it. Loaded BEFORE the height
+    # bake below so Mesh.transform() scales the key coordinates together
+    # with the Basis. (The ARKit faceunits01 pack would give 52 channels,
+    # but it is a separate download; the classic units need no pack.)
+    applied_expression = "neutral"
+    expression = str(params.get("expression", "neutral")).strip().lower()
+    _EXPRESSIONS = {
+        "smile": [("mouth-corner-puller", 1.0), ("mouth-upward-retraction", 0.5),
+                  ("eye-left-slit", 0.3), ("eye-right-slit", 0.3)],
+        "sad": [("mouth-depression", 0.85), ("eyebrows-left-inner-up", 0.7),
+                ("eyebrows-right-inner-up", 0.7), ("mouth-compression", 0.3)],
+        "angry": [("eyebrows-left-down", 1.0), ("eyebrows-right-down", 1.0),
+                  ("nose-compression", 0.55), ("mouth-compression", 0.6),
+                  ("eye-left-slit", 0.35), ("eye-right-slit", 0.35)],
+        "surprised": [("eyebrows-left-up", 0.75), ("eyebrows-right-up", 0.75),
+                      ("mouth-open", 0.55), ("eye-left-opened-up", 0.6),
+                      ("eye-right-opened-up", 0.6)],
+    }
+    if expression in _EXPRESSIONS:
+        try:
+            targets_root = LocationService.get_mpfb_data("targets")
+            skin_hex_tmp = str(params.get("skin_color", "#c68863"))
+            try:
+                _r, _g, _b = (int(skin_hex_tmp[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+                _lum = 0.2126 * _r + 0.7152 * _g + 0.0722 * _b
+            except Exception:
+                _lum = 0.55
+            eth_bucket = "african" if _lum < 0.30 else ("asian" if _lum < 0.48 else "caucasian")
+            loaded_units = []
+            for stem, weight in _EXPRESSIONS[expression]:
+                unit_path = None
+                for eth in (eth_bucket, "caucasian"):
+                    cand = os.path.join(targets_root, "expression", "units", eth,
+                                        stem + ".target.gz")
+                    if os.path.exists(cand):
+                        unit_path = cand
+                        break
+                if unit_path:
+                    TargetService.load_target(human, unit_path, weight=float(weight))
+                    loaded_units.append(stem)
+                else:
+                    print(f"MPFB: expression unit {stem!r} not found, skipped")
+            if loaded_units:
+                applied_expression = expression
+            print(f"MPFB: expression {expression!r} loaded "
+                  f"({len(loaded_units)} units, ethnicity {eth_bucket})")
+        except Exception as exc:
+            print(f"MPFB: expression load skipped ({exc})")
+    elif expression not in ("", "neutral", "none"):
+        print(f"MPFB: unknown expression {expression!r}; exporting neutral")
+
     # --- Exact height ----------------------------------------------------- #
     # Bake the uniform height correction into the basemesh vertices BEFORE
     # rigging and asset fitting. (Object-level scale on the human alone
@@ -778,7 +834,8 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.29).",
+        "expression": applied_expression,
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.31).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
@@ -788,6 +845,7 @@ def main():
                            if baked_clip else []),
             "draco": False,
             "root_motion": bool(root_motion and baked_clip in ("walk", "run")),
+            "expression": applied_expression,
         },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:

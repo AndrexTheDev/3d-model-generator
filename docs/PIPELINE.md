@@ -804,3 +804,31 @@ attached — pack suits end at the ankles and previously rendered bare
 feet. Verified locally: bearded recipe picks `male_casualsuit01` +
 `shoes01` (7 meshes, strict-valid, shoes fit).
 
+### 10.31 MPFB facial expressions as morph targets (2026-12-31)
+
+The recipe param `expression` (`neutral` default, or `smile`, `sad`,
+`angry`, `surprised`) loads classic MPFB expression-unit targets
+(`targets/expression/units/<ethnicity>/*.target.gz`, bundled with the
+extension — no extra pack download needed) via
+`TargetService.load_target` at preset weights, before the height bake,
+so `Mesh.transform()` scales the key coordinates together with the
+Basis. The ethnicity folder follows the same skin-luminance bucket as
+the skin material (african/asian/caucasian). Like the macro details,
+the units ride along as glTF morph targets with the preset weights as
+mesh weights (`targetNames` carry the unit stems): the expression
+applies by default in viewers and game engines can re-pose it.
+Presets: smile = mouth-corner-puller 1.0 + mouth-upward-retraction 0.5
++ eye slits 0.3; sad = mouth-depression 0.85 + inner-brow-up 0.7 +
+mouth-compression 0.3; angry = brow-down 1.0 + nose-compression 0.55 +
+mouth-compression 0.6 + eye slits 0.35; surprised = brow-up 0.75 +
+mouth-open 0.55 + eyes-opened-up 0.6. The meta JSON records
+`expression` (also mirrored in `output`), and `photoreal.yml` gained an
+`expression` choice input that injects the param into either recipe
+path. Verified locally: all four expressions build strict-valid
+(30,778 tris / 53 bones, morph names + weights exact) and read clearly
+in clay face renders against the neutral baseline. Known limits: brow
+and eye units deform the basemesh only — the fitted eyebrow/eye meshes
+do not follow (no morph interpolation to children yet). The ARKit
+faceunits01 pack (52 channels, separate download) remains a possible
+future upgrade.
+

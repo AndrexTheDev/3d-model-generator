@@ -292,8 +292,10 @@ runtime dependency, so builds stay reproducible and asset-free.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
-  `docs/PIPELINE.md` §10.9–10.16) produces a rigged MakeHuman base mesh —
-  hair/eyes/clothes assets and animation clips are not wired yet.
+  `docs/PIPELINE.md` §10.9–10.31) produces a dressed, rigged MakeHuman
+  character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
+  dance/talk clips, optional root motion, and facial-expression morph
+  targets (smile/sad/angry/surprised).
 - CI proves the GLB is structurally valid; it does not render thumbnails
   (free runners have no GPU). Use the gallery’s 3D view — or
   `tools/render_preview.py` locally — for visual checks.
