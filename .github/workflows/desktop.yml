@@ -40,8 +40,17 @@ jobs:
 
       - name: Build Tauri app (Windows installer)
         working-directory: desktop
+        shell: bash
         # beforeBuildCommand in tauri.conf.json stages docs/ -> desktop/www.
-        run: npm run tauri build
+        # Capture the full build log and surface error lines as ::error::
+        # annotations (job logs are not always retrievable via the API).
+        run: |
+          set +e
+          npm run tauri build > build.log 2>&1; BUILD_EXIT=$?
+          echo "build_exit=$BUILD_EXIT"
+          grep -iE "error(\[|:)|failed to|panic" build.log | tail -n 25 | while IFS= read -r line; do echo "::error::$line"; done
+          echo "--- build.log tail ---"; tail -n 30 build.log
+          exit $BUILD_EXIT
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

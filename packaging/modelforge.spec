@@ -30,7 +30,15 @@ a = Analysis(
     pathex=[REPO],
     binaries=[],
     datas=datas,
-    hiddenimports=[],
+    # agent_generate.py / validate_glb.py / publish_model.py / recipes.py
+    # are data files executed at runtime (runpy / _load_module), invisible
+    # to static analysis — their stdlib imports must be declared or the
+    # frozen binary dies with ModuleNotFoundError (seen in CI: no 'json').
+    hiddenimports=[
+        "json", "argparse", "random", "time", "struct", "datetime",
+        "copy", "secrets",
+        "lzma", "zlib",  # tarfile xz decompression for --install-blender
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
