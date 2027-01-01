@@ -304,7 +304,143 @@ _CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.
                    "sit": 2.0, "dance": 2.0, "talk": 2.0}
 
 
-def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False):
+# --- Morph (shape-key) animation tracks for clips ------------------------ #
+# Microsoft viseme names (visemes01 pack).
+_MS_VISEMES = ["aa_02", "aa_ah_ax_01", "ao_03", "aw_09", "ay_11", "d_t_n_19",
+               "er_05", "ey_eh_uh_04", "f_v_18", "h_12", "k_g_ng_20", "l_14",
+               "ow_08", "oy_10", "p_b_m_21", "r_13", "sh_ch_jh_zh_16", "sil_00",
+               "s_z_15", "th_dh_17", "w_uw_07", "y_iy_ih_ix_06"]
+# Meta viseme names (visemes02 pack).
+_META_VISEMES = ["viseme_aa", "viseme_CH", "viseme_DD", "viseme_E", "viseme_FF",
+                 "viseme_I", "viseme_kk", "viseme_nn", "viseme_O", "viseme_PP",
+                 "viseme_RR", "viseme_sil", "viseme_SS", "viseme_TH", "viseme_U"]
+# Pseudo-speech segments for the talk clip: (microsoft, meta, t0, t1).
+# Raised-cosine bumps per segment; starts/ends on silence so the loop is clean.
+_SPEECH_SEGMENTS = [
+    ("sil_00", "viseme_sil", 0.00, 0.12),
+    ("aa_ah_ax_01", "viseme_aa", 0.12, 0.38),
+    ("ey_eh_uh_04", "viseme_E", 0.38, 0.58),
+    ("p_b_m_21", "viseme_PP", 0.58, 0.76),
+    ("aa_02", "viseme_O", 0.76, 0.98),
+    ("ow_08", "viseme_U", 0.98, 1.20),
+    ("d_t_n_19", "viseme_DD", 1.20, 1.38),
+    ("er_05", "viseme_RR", 1.38, 1.60),
+    ("aa_ah_ax_01", "viseme_aa", 1.60, 1.82),
+    ("sil_00", "viseme_sil", 1.82, 2.00),
+]
+# Classic + ARKit smile keys animated by the wave clip's smile ramp.
+_WAVE_SMILE_KEYS = ["mouth-corner-puller", "mouth-upward-retraction",
+                    "eye-left-slit", "eye-right-slit",
+                    "mouthSmileLeft", "mouthSmileRight",
+                    "cheekSquintLeft", "cheekSquintRight"]
+
+
+def _smoothstep(a, b, x):
+    if x <= a:
+        return 0.0
+    if x >= b:
+        return 1.0
+    u = (x - a) / (b - a)
+    return u * u * (3.0 - 2.0 * u)
+
+
+def _morph_values(clip, t, present):
+    """Shape-key values for procedural clip mouth/expression animation.
+
+    `present` is the set of shape-key names existing on the mesh. Returns
+    {key_name: value} for present keys only. Talk: pseudo-speech viseme
+    sequence (Microsoft set preferred, then Meta, then ARKit jaw/mouth
+    units as fallback). Wave: smile-ramp envelope (multiplier of each
+    key's static preset value, applied by the caller).
+    """
+    import math
+    if clip == "talk":
+        for idx in (0, 1):  # 0=microsoft names, 1=meta names
+            if any(seg[idx] in present for seg in _SPEECH_SEGMENTS):
+                vals = {}
+                for seg in _SPEECH_SEGMENTS:
+                    name = seg[idx]
+                    if name not in present:
+                        continue
+                    u = (t - seg[2]) / max(1e-6, seg[3] - seg[2])
+                    if 0.0 < u < 1.0:
+                        w = math.sin(math.pi * u) ** 1.5
+                        if w > vals.get(name, 0.0):
+                            vals[name] = w
+                return vals
+        vals = {}
+        voiced = 0.0
+        close = 0.0
+        for seg in _SPEECH_SEGMENTS:
+            u = (t - seg[2]) / max(1e-6, seg[3] - seg[2])
+            if 0.0 < u < 1.0:
+                w = math.sin(math.pi * u) ** 1.5
+                if seg[0] == "p_b_m_21":
+                    close = max(close, w)
+                elif seg[0] != "sil_00":
+                    voiced = max(voiced, w)
+        if "jawOpen" in present:
+            vals["jawOpen"] = 0.55 * voiced
+        if "mouthClose" in present:
+            vals["mouthClose"] = 0.7 * close
+        if "mouthFunnel" in present:
+            vals["mouthFunnel"] = 0.3 * voiced
+        return vals
+    if clip == "wave":
+        env = _smoothstep(0.3, 0.9, t) * (1.0 - _smoothstep(1.4, 1.9, t))
+        return {name: env for name in _WAVE_SMILE_KEYS if name in present}
+    return {}
+
+
+def _merge_glb_morph_animation(glb_path, keep_name):
+    """Merge separate morph-weight animations into the named clip animation.
+
+    Blender's exporter emits shape-key animation as its own glTF
+    animation (named after the mesh data), separate from the armature
+    clip. Viewers keyed on the clip name would miss the morphs, so fold
+    every other animation's channels/samplers into the clip animation
+    (sampler indices remapped; binary chunk untouched).
+    """
+    import json as _json
+    import struct as _struct
+    with open(glb_path, "rb") as fh:
+        data = fh.read()
+    if data[:4] != b"glTF":
+        return
+    json_len = _struct.unpack("<I", data[12:16])[0]
+    gltf = _json.loads(data[20:20 + json_len])
+    anims = gltf.get("animations") or []
+    if len(anims) < 2:
+        return
+    keep_idx = next((i for i, a in enumerate(anims) if a.get("name") == keep_name), 0)
+    keep = anims[keep_idx]
+    merged_channels = list(keep.get("channels", []))
+    merged_samplers = list(keep.get("samplers", []))
+    for i, anim in enumerate(anims):
+        if i == keep_idx:
+            continue
+        offset = len(merged_samplers)
+        merged_samplers.extend(anim.get("samplers", []))
+        for chan in anim.get("channels", []):
+            merged_channels.append({"sampler": chan["sampler"] + offset,
+                                    "target": chan["target"]})
+    keep["channels"] = merged_channels
+    keep["samplers"] = merged_samplers
+    gltf["animations"] = [keep]
+    json_bytes = _json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * ((4 - len(json_bytes) % 4) % 4)
+    rest = data[20 + json_len:]
+    total = 12 + 8 + len(json_bytes) + len(rest)
+    out = bytearray()
+    out += b"glTF" + _struct.pack("<II", 2, total)
+    out += _struct.pack("<I", len(json_bytes)) + b"JSON" + json_bytes
+    out += rest
+    with open(glb_path, "wb") as fh:
+        fh.write(bytes(out))
+    print(f"MPFB: merged morph animation into {keep_name!r} ({len(merged_channels)} channels)")
+
+
+def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False, mesh_obj=None):
     """Key a looping clip ("idle"/"walk") on the given armature.
 
     Rotations are composed as small armature-space axis deltas onto each
@@ -372,6 +508,37 @@ def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False):
         if root_dir_local is not None:
             root_pb.location = root_dir_local * (travel * (t / duration))
             root_pb.keyframe_insert("location", frame=frame)
+
+    # Morph animation on the basemesh (talk visemes / wave smile ramp).
+    # Keyframed on the mesh's Key datablock; the glTF exporter turns this
+    # into a morph-weights animation channel. Wave values scale each
+    # key's static (preset) value; talk values are absolute.
+    if (mesh_obj is not None and mesh_obj.data is not None
+            and mesh_obj.data.shape_keys and clip in ("talk", "wave")):
+        _keys = mesh_obj.data.shape_keys.key_blocks
+        _present = set(_keys.keys())
+        _static = {kb.name: kb.value for kb in _keys}
+        if clip == "talk":
+            if any(n in _present for n in _MS_VISEMES):
+                _candidates = [n for n in _MS_VISEMES if n in _present]
+            elif any(n in _present for n in _META_VISEMES):
+                _candidates = [n for n in _META_VISEMES if n in _present]
+            else:
+                _candidates = [n for n in ("jawOpen", "mouthClose", "mouthFunnel")
+                               if n in _present]
+        else:
+            _candidates = [n for n in _WAVE_SMILE_KEYS if n in _present]
+        for _name in _candidates:
+            _kb = _keys[_name]
+            for _f in range(1, last_frame + 1):
+                _t = (_f - 1) / float(fps)
+                _v = _morph_values(clip, _t, _present).get(_name, 0.0)
+                _kb.value = (_static.get(_name, 0.0) * _v) if clip == "wave" else _v
+                _kb.keyframe_insert("value", frame=_f)
+            _v0 = _morph_values(clip, 0.0, _present).get(_name, 0.0)
+            _kb.value = (_static.get(_name, 0.0) * _v0) if clip == "wave" else _v0
+        if _candidates:
+            print(f"MPFB: morph animation for clip {clip!r} on keys {sorted(_candidates)}")
 
     action = bpy.data.actions.get(clip)
     if action is None and armature_obj.animation_data:
@@ -587,6 +754,36 @@ def main():
         except Exception as exc:
             print(f"MPFB: faceunits01 load skipped ({exc})")
 
+    # Optional viseme morph channels (recipe param visemes =
+    # "microsoft" | "meta" | "both"): loaded pre-bake like the other
+    # morphs; the talk clip animates them (see _morph_values). Missing
+    # packs simply yield zero channels (bulk_load skips unresolved
+    # targets), so this never fails the build.
+    viseme_count = 0
+    visemes_mode = str(params.get("visemes", "")).strip().lower()
+    if visemes_mode in ("microsoft", "meta", "both"):
+        try:
+            FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
+            FaceService.load_targets(
+                human,
+                load_microsoft_visemes=visemes_mode in ("microsoft", "both"),
+                load_meta_visemes=visemes_mode in ("meta", "both"),
+                load_arkit_faceunits=False)
+            _face_mod = sys.modules.get(FaceService.__module__)
+            _vkeys = human.data.shape_keys
+            if _vkeys:
+                _want = []
+                if visemes_mode in ("microsoft", "both"):
+                    _want += list(getattr(_face_mod, "MICROSOFT_VISEMES", []) or [])
+                if visemes_mode in ("meta", "both"):
+                    _want += list(getattr(_face_mod, "META_VISEMES", []) or [])
+                viseme_count = sum(1 for n in _want if n in _vkeys.key_blocks)
+            print(f"MPFB: visemes loaded ({viseme_count} channels, mode {visemes_mode!r})")
+            if not viseme_count:
+                print("MPFB: viseme pack(s) not installed; continuing without visemes")
+        except Exception as exc:
+            print(f"MPFB: viseme load skipped ({exc})")
+
     # --- Exact height ----------------------------------------------------- #
     # Bake the uniform height correction into the basemesh vertices BEFORE
     # rigging and asset fitting. (Object-level scale on the human alone
@@ -729,7 +926,7 @@ def main():
     # offsets would mix spaces (measured garbage). Interpolate manually
     # in key space: offset = (key - BasisKey) * height_scale, applied to
     # the fitted child verts (which live in scaled space).
-    if arkit_wanted and use_arkit and faceunit_count:
+    if (arkit_wanted and use_arkit and faceunit_count) or viseme_count:
         try:
             FaceService = dynamic_import("mpfb.services.faceservice", "FaceService")
             ClothesService = dynamic_import("mpfb.services.clothesservice", "ClothesService")
@@ -737,6 +934,8 @@ def main():
             Mhclo = dynamic_import("mpfb.entities.clothes.mhclo", "Mhclo")
             _face_mod = sys.modules.get(FaceService.__module__)
             _arkit_units = set(getattr(_face_mod, "ARKIT_FACEUNITS", []) or [])
+            _arkit_units.update(getattr(_face_mod, "MICROSOFT_VISEMES", []) or [])
+            _arkit_units.update(getattr(_face_mod, "META_VISEMES", []) or [])
             _basis_kb = human.data.shape_keys.key_blocks["Basis"]
             _src_keys = [kb for kb in human.data.shape_keys.key_blocks
                          if kb.name in _arkit_units]
@@ -775,7 +974,7 @@ def main():
                         _interp_children += 1
                     else:
                         _child.shape_key_remove(_new_key)
-            print(f"MPFB: faceunits interpolated to {_interp_children} child keys")
+            print(f"MPFB: morphs interpolated to {_interp_children} child keys")
         except Exception as exc:
             print(f"MPFB: faceunits interpolation skipped ({exc})")
 
@@ -912,7 +1111,9 @@ def main():
     baked_duration = 0.0
     if export_armature is not None and clip in _CLIP_DURATIONS:
         try:
-            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps, root_motion=root_motion)
+            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps,
+                                    root_motion=root_motion,
+                                    mesh_obj=locals().get("export_basemesh"))
             baked_duration = _CLIP_DURATIONS[clip]
             print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
         except Exception as exc:
@@ -925,6 +1126,11 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB",
                               export_apply=True, export_yup=True)
+    if baked_clip:
+        try:
+            _merge_glb_morph_animation(glb_path, baked_clip)
+        except Exception as exc:
+            print(f"MPFB: animation merge skipped ({exc})")
 
     # NB: `rig` (the working armature) was deleted by the cleanup above;
     # touching it now would raise ReferenceError. The export armature is
@@ -950,7 +1156,8 @@ def main():
         "photoreal": True,
         "expression": applied_expression,
         "faceunits": faceunit_count,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.34).",
+        "visemes": viseme_count,
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit/dance/talk clips baked procedurally (see PIPELINE §10.19-§10.35).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {
@@ -962,6 +1169,7 @@ def main():
             "root_motion": bool(root_motion and baked_clip in ("walk", "run")),
             "expression": applied_expression,
             "faceunits": faceunit_count,
+            "visemes": viseme_count,
         },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:

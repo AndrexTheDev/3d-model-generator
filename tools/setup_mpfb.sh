@@ -265,4 +265,99 @@ print('FACEUNITS_INSTALL_OK')
   fi
 fi
 
+# --- Viseme packs (official functional zips) -------------------------------- #
+# visemes01 = Microsoft-style phoneme visemes (22 channels), visemes02 =
+# Meta/Oculus-style (15). They feed the talk clip's animated mouth
+# (recipe param visemes; see _morph_values in mpfb_build_human.py).
+# Optional: without them the talk clip falls back to ARKit jaw/box keys,
+# then to no mouth animation. Optional env:
+#   MPFB_VISEMES01_ZIP / MPFB_VISEMES02_ZIP   local zip instead of download
+#   MPFB_SKIP_VISEMES01=1 / MPFB_SKIP_VISEMES02=1   skip entirely
+install_viseme_pack() {
+  local pack="$1" probe="$2"
+  local pack_upper zip_var skip_var zip_val skip_val url
+  pack_upper="$(echo "$pack" | tr '[:lower:]' '[:upper:]')"
+  zip_var="MPFB_${pack_upper}_ZIP"
+  skip_var="MPFB_SKIP_${pack_upper}"
+  zip_val="${!zip_var:-}"
+  skip_val="${!skip_var:-}"
+  local urls=(
+    "https://files.makehumancommunity.org/functional/$pack.zip"
+    "https://files1.makehumancommunity.org/functional/$pack.zip"
+  )
+  local pack_dir zip_path zip_abs=""
+  pack_dir="$(cd "$WORK_ABS/.." && pwd)/$pack"
+  zip_path="$pack_dir/$pack.zip"
+  mkdir -p "$pack_dir"
+
+  if [ "$skip_val" = "1" ]; then
+    echo "::warning::$skip_var=1 - skipping $pack (visemes unavailable)"
+    return 0
+  elif [ -n "$zip_val" ]; then
+    zip_abs="$(cd "$(dirname "$zip_val")" && pwd)/$(basename "$zip_val")"
+    if [ ! -f "$zip_abs" ]; then
+      echo "::warning::$zip_var not found: $zip_abs (continuing without $pack)"
+      return 0
+    fi
+    echo "Using local $pack zip: $zip_abs"
+  elif [ -s "$zip_path" ]; then
+    zip_abs="$zip_path"
+    echo "Using cached $pack zip: $zip_abs"
+  else
+    for url in "${urls[@]}"; do
+      echo "Trying $pack download: $url"
+      if curl -fsSL --retry 2 --connect-timeout 30 -o "$zip_path.tmp" "$url"; then
+        mv "$zip_path.tmp" "$zip_path"
+        zip_abs="$zip_path"
+        echo "$pack downloaded from $url"
+        break
+      fi
+      echo "::warning::$pack download failed: $url"
+    done
+    if [ -z "$zip_abs" ]; then
+      echo "::warning::$pack pack unavailable (all URLs failed); talk-clip mouth animation will use fallback keys"
+      return 0
+    fi
+  fi
+
+  VISEME_ZIP_ABS="$zip_abs" VISEME_PROBE="$probe" VISEME_PACK="$pack" "$BLENDER_BIN" -b --python-exit-code 1 --python-expr "
+import bpy, os, importlib, sys
+zip_path = os.environ['VISEME_ZIP_ABS']
+probe = os.environ['VISEME_PROBE']
+pack = os.environ['VISEME_PACK']
+try:
+    bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
+except Exception:
+    pass
+mod = None
+for name in list(sys.modules):
+    if name.endswith('mpfb.services.assetservice'):
+        mod = importlib.import_module(name)
+        break
+if mod is None:
+    mod = importlib.import_module('bl_ext.user_default.mpfb.services.assetservice')
+AssetService = mod.AssetService
+loc = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.locationservice')
+LocationService = loc.LocationService
+target = LocationService.get_user_data()
+ok, err, fixed, details = AssetService.install_asset_pack_zip(zip_path, target, 'INSTALL')
+print(pack.upper() + '_INSTALL', ok, err, fixed, details)
+ts = importlib.import_module(mod.__name__.rsplit('.', 1)[0] + '.targetservice')
+found = ts.TargetService.target_full_path(probe)
+print(pack.upper() + '_PROBE ' + probe + ':', found)
+if ok and found is not None:
+    print('VISEME_INSTALL_OK')
+" > "$pack_dir/install.log" 2>&1 || true
+  if grep -q VISEME_INSTALL_OK "$pack_dir/install.log"; then
+    grep -E "_INSTALL |_PROBE " "$pack_dir/install.log" | sed "s/^/$pack: /" || true
+    echo "setup_mpfb: $pack install attempted"
+  else
+    echo "::warning::$pack install failed (continuing without it)"
+    tail -5 "$pack_dir/install.log" || true
+  fi
+}
+
+install_viseme_pack visemes01 aa_ah_ax_01
+install_viseme_pack visemes02 aa
+
 echo "setup_mpfb: MPFB2 installed into $BLENDER_BIN"
