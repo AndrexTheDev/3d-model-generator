@@ -141,6 +141,12 @@ class MainTests(unittest.TestCase):
         with mock.patch.object(cli, "locate_blender", return_value=None):
             self.assertEqual(cli.main(["--generator", "rock", "--preset", "low"]), 2)
 
+    def test_entrypoint_broken_pipe(self):
+        def boom():
+            raise BrokenPipeError("downstream closed")
+        with mock.patch.object(cli, "main", boom):
+            self.assertEqual(cli._entrypoint(), 1)
+
     def test_blender_path_missing(self):
         with mock.patch.object(cli, "locate_blender", return_value=None):
             self.assertEqual(cli.main(["--blender-path"]), 2)

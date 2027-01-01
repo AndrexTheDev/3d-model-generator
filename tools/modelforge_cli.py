@@ -341,5 +341,19 @@ def main(argv=None, platform_name=None, env=None, home=None, opener=None):
     return run_agent(args, blender_bin)
 
 
+def _entrypoint():
+    try:
+        return main()
+    except BrokenPipeError:
+        # Downstream `| head` closed the pipe; silence further flush
+        # errors on interpreter shutdown and report failure via exit code.
+        try:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+        except OSError:
+            pass
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_entrypoint())
