@@ -304,6 +304,48 @@
     "created_at": "2026-12-31T22:06:17Z"
   },
   {
+    "id": "untitled-model-5c30c720",
+    "name": "Untitled Model",
+    "generator": "character",
+    "preset": "medium",
+    "seed": 42,
+    "glb": "models/untitled-model-5c30c720/model.glb",
+    "meta": "models/untitled-model-5c30c720/model.meta.json",
+    "recipe": "models/untitled-model-5c30c720/recipe.json",
+    "thumbnail": "models/untitled-model-5c30c720/thumbnail.jpg",
+    "draco": false,
+    "bytes": 4341456,
+    "sha256": "5c30c720cb87ae296f75bfd73986708616c0e44bb845dffbb1670bbec7f695cc",
+    "triangles": 45544,
+    "target_triangles": 90000,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.R",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "shoulder.L",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L"
+    ],
+    "animations": [
+      "idle"
+    ],
+    "duration_seconds": 4.0,
+    "created_at": "2026-12-31T21:31:23Z"
+  },
+  {
     "id": "the-professor-27b0c3aa",
     "name": "The Professor",
     "generator": "character",
