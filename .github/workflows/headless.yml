@@ -49,8 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           "./dist/${{ matrix.binary }}" --launcher-help | head -3
-          "./dist/${{ matrix.binary }}" --list-generators > "$RUNNER_TEMP/gens.json"
-          python3 -c "import json; d=json.load(open('$RUNNER_TEMP/gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
+          "./dist/${{ matrix.binary }}" --list-generators > gens.json
+          python3 -c "import json; d = json.load(open('gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
 
       - name: Install portable Blender via launcher (checksum-verified)
         shell: bash
