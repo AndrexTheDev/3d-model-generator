@@ -764,3 +764,16 @@ params are validated against `recipes.PARAM_SPECS` in
 `tests/test_agent_generate.py` (every profile param must survive
 normalization), and CI smoke-tests `--profile knight --dry-run`.
 
+### 10.28 MPFB root-motion walk/run (2026-12-31)
+
+Walk/run can now bake **root motion**: with `"root_motion": true` in the
+recipe (top-level or in params), `_bake_clip` keys the Root bone's
+location along the armature forward axis (−Y) at gait speed (walk
+1.4 m/s, run 3.2 m/s) over the clip. The forward direction is converted
+into the Root bone's local frame via its rest rotation, so no axis
+guessing is involved. Verified locally: pelvis travel frames 1→30 =
+Δy −1.37 m (expected −1.36), Δx/Δz ≈ 0, GLB strict-valid with the walk
+clip. Default remains in-place (better for looping gallery previews);
+the meta `output.root_motion` flag records the mode. Clips loop with a
+teleport back to origin, as with the procedural pipeline's travel mode.
+

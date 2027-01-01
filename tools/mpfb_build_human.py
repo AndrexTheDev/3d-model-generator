@@ -243,7 +243,7 @@ def _clip_pose(clip, t):
 _CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.0, "sit": 2.0}
 
 
-def _bake_clip(armature_obj, clip="idle", fps=30):
+def _bake_clip(armature_obj, clip="idle", fps=30, root_motion=False):
     """Key a looping clip ("idle"/"walk") on the given armature.
 
     Rotations are composed as small armature-space axis deltas onto each
@@ -280,6 +280,17 @@ def _bake_clip(armature_obj, clip="idle", fps=30):
         step = 3
     else:
         step = 2
+    # Root-motion travel (walk/run only): key the Root bone location along
+    # the armature-space forward axis (-Y), converted into the Root bone's
+    # local frame via its rest rotation (no axis guessing).
+    root_pb = pose_bones.get("Root")
+    root_dir_local = None
+    travel = 0.0
+    if root_motion and clip in ("walk", "run") and root_pb is not None:
+        from mathutils import Vector
+        speed = 1.4 if clip == "walk" else 3.2  # m/s nominal gait speed
+        travel = speed * duration
+        root_dir_local = root_pb.bone.matrix_local.to_3x3().inverted() @ Vector((0.0, -1.0, 0.0))
     frames = list(range(1, last_frame + 1, step))
     if frames[-1] != last_frame:
         frames.append(last_frame)
@@ -297,6 +308,9 @@ def _bake_clip(armature_obj, clip="idle", fps=30):
             if name in loc:
                 pb.location = loc[name]
                 pb.keyframe_insert("location", frame=frame)
+        if root_dir_local is not None:
+            root_pb.location = root_dir_local * (travel * (t / duration))
+            root_pb.keyframe_insert("location", frame=frame)
 
     action = bpy.data.actions.get(clip)
     if action is None and armature_obj.animation_data:
@@ -646,11 +660,17 @@ def main():
             fps = int(anim_cfg.get("fps", 30))
         except Exception:
             fps = 30
+    def _truthy(v):
+        if isinstance(v, str):
+            return v.strip().lower() in ("1", "true", "yes")
+        return bool(v)
+
+    root_motion = _truthy(recipe.get("root_motion")) or _truthy(params.get("root_motion"))
     export_armature = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     baked_duration = 0.0
     if export_armature is not None and clip in _CLIP_DURATIONS:
         try:
-            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps)
+            baked_clip = _bake_clip(export_armature, clip=clip, fps=fps, root_motion=root_motion)
             baked_duration = _CLIP_DURATIONS[clip]
             print(f"MPFB: baked clip {baked_clip!r} on {export_armature.name}")
         except Exception as exc:
@@ -695,6 +715,7 @@ def main():
             "animations": ([{"name": baked_clip, "duration_seconds": baked_duration}]
                            if baked_clip else []),
             "draco": False,
+            "root_motion": bool(root_motion and baked_clip in ("walk", "run")),
         },
     }
     with open(os.path.join(args.output_dir, f"{args.file_name}.meta.json"), "w", encoding="utf-8") as fh:
