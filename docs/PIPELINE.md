@@ -887,3 +887,44 @@ child keys interpolated) and 53150894787 publishing
 smile renders naturally with brow/eye meshes following their units).
 Gallery now has 23 models.
 
+### 10.35 Viseme mouth animation (2026-12-31)
+
+Recipe param `visemes` (workflow input `visemes` in `photoreal.yml`)
+loads phoneme viseme morphs from the official functional packs:
+visemes01 (Microsoft-style, 22 channels) and/or visemes02
+(Meta/Oculus-style, 15 channels), from
+`https://files.makehumancommunity.org/functional/visemes01.zip` /
+`visemes02.zip` (files1 mirrors, CC0; the pack pages publish no
+checksum, so — unlike faceunits01 — none is pinned).
+`setup_mpfb.sh` downloads them (`.build/visemes01|02`, CI-cached),
+installs via MPFB's pack installer and probes a known target
+(`aa_ah_ax_01` / `aa`); failures only warn. Channels load
+pre-height-bake and interpolate onto fitted children exactly like
+the ARKit units (§10.34 space rules).
+
+The talk clip now animates the mouth: `_morph_values` evaluates a
+10-segment pseudo-speech script over the 2 s clip (raised-cosine
+`sin(πu)^1.5` bumps, silence at both ends so the loop closes),
+resolving each phoneme Microsoft → Meta → ARKit
+(`jawOpen`/`mouthClose`/`mouthFunnel`) names. The wave clip instead
+ramps the static expression preset through a smoothstep envelope
+(up 0.3–0.9 s, hold, down 1.4–1.9 s), so expressions animate in/out
+rather than starting frozen. Keyframes are written on the export
+basemesh per frame; Blender's glTF exporter emits shape-key
+animation as a separate animation (named after the mesh data), so
+the builder merges every animation into the single named clip after
+export (JSON channel remap, binary untouched — 160 channels:
+159 TRS + 1 weights).
+
+Verified: local builds with synthetic fixtures (animation probe:
+viseme bumps land on their segment peaks, wave envelope peaks at
+the full preset mid-clip); CI run 53154274344 with the real
+visemes01 pack (22 channels loaded) publishing
+`talking-human-visemes-5ffbe507` (13 MB GLB, strict-valid; Blender
+probe: all 22 viseme deltas 3–21 mm over 1,300–2,200 verts,
+`sil_00` neutral by design, animated values peak per segment —
+`aa_ah_ax_01` 0.86 at 0.25 s, `ey_eh_uh_04` 0.97 at 0.50 s — and
+return to neutral at both loop ends); CI run 53154276946 separately
+verifies the wave+smile envelope path on classic units. Gallery
+now has 24 models.
+
