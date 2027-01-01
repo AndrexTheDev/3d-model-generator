@@ -25,7 +25,8 @@ class TestPublishModel(unittest.TestCase):
             "name": "Hero", "slug": "hero", "generator": "character",
             "preset": "medium", "seed": 3,
             "output": {"triangles": 1234, "target_triangles": 60000,
-                       "bones": ["hips"], "animations": ["idle"], "duration_seconds": 4.0},
+                       "bones": ["hips"], "animations": ["idle"], "duration_seconds": 4.0,
+                       "expression": "smile"},
         }
         with open(os.path.join(input_dir, "hero.meta.json"), "w") as fh:
             json.dump(meta, fh)
@@ -42,6 +43,7 @@ class TestPublishModel(unittest.TestCase):
                 index = json.load(fh)
             self.assertEqual(len(index), 1)
             self.assertEqual(index[0]["triangles"], 1234)
+            self.assertEqual(index[0]["expression"], "smile")
             self.assertEqual(index[0]["created_at"], "2026-01-01T00:00:00Z")
 
     def test_thumbnail_copied_and_indexed(self):

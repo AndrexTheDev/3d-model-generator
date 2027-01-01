@@ -832,3 +832,21 @@ do not follow (no morph interpolation to children yet). The ARKit
 faceunits01 pack (52 channels, separate download) remains a possible
 future upgrade.
 
+### 10.32 Photoreal gallery completed (2026-12-31)
+
+Published the remaining MPFB clips and the first expression model to
+the website gallery via `photoreal.yml` (`publish_to_gallery=true`,
+runs 53124421090–53124853071): `photoreal-waver-b61c7e37` (wave),
+`photoreal-sitter-26f6cd95` (sit), `photoreal-dancer-90473ca4`
+(dance), `photoreal-talking-human-44ff4c75` (talk) and
+`photoreal-smiling-human-6c1f7f0a` (idle + smile expression, casual
+outfit incl. pack shoes from §10.30). All five are strict-validated in
+CI before publishing and re-validated locally from the committed
+files; the smiling model's GLB carries the 4 smile morph targets at
+the exact preset weights. The gallery now lists all eight photoreal
+clips (idle/walk/run/jump/wave/sit/dance/talk) and grows from 17 to
+22 models. `tools/publish_model.py` now also indexes the meta
+`expression` field (covered by a test); the smiling entry was patched
+in place. The older neutral `photoreal-human-22374d49` idle entry
+(predates shoes/gender-order) stays as-is.
+
