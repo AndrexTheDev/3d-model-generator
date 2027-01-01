@@ -143,7 +143,7 @@ jobs:
         # Surface which assets the build attached (visible in annotations
         # even when logs cannot be fetched): skin/eyes/hair/clothes lines.
         run: |
-          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin|baked clip|texture)" build.log \
+          grep -E "MPFB: (Eyes|Eyebrows|Eyelashes|Hair|Clothes|skin|baked clip|texture|clip bake skipped)|MPFB_BUILD_OK" build.log \
             | sed 's/%/%25/g' \
             | while IFS= read -r line; do echo "::warning::${line}"; done || true
 
