@@ -144,10 +144,10 @@ jobs:
         include:
           - os: ubuntu-latest
             binary: modelforge
-            asset: modelforge-linux-x64
+            asset: linux-x64
           - os: windows-latest
             binary: modelforge.exe
-            asset: modelforge-windows-x64.exe
+            asset: windows-x64.exe
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
