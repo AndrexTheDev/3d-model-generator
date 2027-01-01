@@ -35,7 +35,7 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "category": "Graphics",
+    "category": "Graphics and Design",
     "shortDescription": "Procedural 3D model generator (offline)",
     "longDescription": "ModelForge 3D is a free, open-source procedural 3D model generator. Create characters, creatures, robots, vehicles, trees, rocks, swords and shields with animation clips, then export GLB — entirely offline, no account, no uploads.",
     "publisher": "ModelForge",
