@@ -1098,9 +1098,7 @@ function init() {
     preview.setClip(state.params.animation || "idle");
     loadGallery();
     renderLocalGallery();
-    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register("sw.js").catch(() => { /* http/file contexts */ });
-    }
+    initServiceWorker();
     return;
   }
   const draft = storeGet("modelforge.draft.v1", null);
@@ -1135,9 +1133,58 @@ function init() {
   renderLocalGallery();
   // Offline shell: after the first visit the whole app (incl. the vendored
   // three.js engine) is cached by the service worker and works offline.
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* http/file contexts */ });
+  initServiceWorker();
+}
+
+// --- Service worker: offline shell + update prompt ------------------------
+// The SW precaches the app shell. When a newer version is waiting we show a
+// small banner instead of activating it silently, so nobody loses an
+// in-progress design to a surprise reload.
+let swUpdateWired = false;
+let swRefreshing = false;
+
+function showSwUpdateBanner(registration) {
+  const banner = $("#swUpdateBanner");
+  if (!banner) return;
+  banner.hidden = false;
+  if (swUpdateWired) return;
+  swUpdateWired = true;
+  const btn = $("#swUpdateButton");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      if (registration.waiting) {
+        registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      banner.hidden = true;
+    });
   }
+  const dismiss = $("#swUpdateDismiss");
+  if (dismiss) dismiss.addEventListener("click", () => { banner.hidden = true; });
+}
+
+function initServiceWorker() {
+  if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+  // Only reload on controllerchange when this page was already controlled
+  // (i.e. an update took over) — not on the very first install's claim.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (swRefreshing || !hadController) return;
+    swRefreshing = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then((registration) => {
+    if (registration.waiting) showSwUpdateBanner(registration);
+    registration.addEventListener("updatefound", () => {
+      const worker = registration.installing;
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        // "installed" + an existing controller = update waiting (not first install).
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          showSwUpdateBanner(registration);
+        }
+      });
+    });
+  }).catch(() => { /* http/file contexts */ });
 }
 
 init();

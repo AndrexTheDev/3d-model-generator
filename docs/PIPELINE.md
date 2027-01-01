@@ -734,3 +734,17 @@ idle/walk/run/jump/wave/sit — the full clip list of the procedural
 character generator except dance/talk (flavor clips). Verified locally
 with three-quarter (wave) and side (sit) renders.
 
+### 10.26 Service-worker update banner (2026-12-31)
+
+The offline shell (`docs/sw.js`, now cache `modelforge-v7`) no longer
+calls `skipWaiting()` on install, so a newer version waits instead of
+activating silently. `initServiceWorker()` in `docs/js/app.js` (now the
+single registration site) shows a small pill banner ("A new version of
+ModelForge is ready" → **Update now** / dismiss) when a worker is
+waiting; accepting posts `SKIP_WAITING`, and a guarded `controllerchange`
+handler reloads the page exactly once (first installs, which have no
+previous controller, never reload). Verified headlessly (puppeteer,
+simulated v7→v7upd update served by rewriting `sw.js` mid-test): banner
+appears on waiting update, accepting activates the new cache and reloads,
+banner stays hidden otherwise, zero console errors (8/8 checks).
+
