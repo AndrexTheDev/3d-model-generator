@@ -551,10 +551,11 @@ def main():
                 HumanService.add_mhclo_asset(path, human, asset_type=asset_type,
                                              material_type="GAMEENGINE")
                 print(f"MPFB: {asset_type} <- {fname}")
-                return
+                return True
             except Exception as exc:
                 print(f"MPFB: {asset_type} {fname} failed ({exc})")
         print(f"MPFB: {asset_type} skipped (assets not found in {subdir}/)")
+        return False
 
     try_asset(["low-poly.mhclo", "lowpoly.mhclo", "high-poly.mhclo"], "eyes", "Eyes")
     try_asset(["eyebrow001.mhclo"], "eyebrows", "Eyebrows")
@@ -580,22 +581,32 @@ def main():
     # The CC0 pack ships gendered suits and shoes only (no robe, dress or
     # armor). fancy/armor/dress/rogue/mage/scifi therefore fall back to the
     # closest suit. Our human blends gender=0.5 over a female-based
-    # basemesh, so female variants are tried first.
-    _elegant = ["female_elegantsuit01.mhclo", "male_elegantsuit01.mhclo"]
-    outfit_assets = {
-        "casual": ["female_casualsuit01.mhclo", "male_casualsuit01.mhclo",
-                   "female_casualsuit02.mhclo", "male_casualsuit02.mhclo"],
-        "sport": ["female_sportsuit01.mhclo", "male_casualsuit02.mhclo"],
-        "formal": list(_elegant),
-        "work": ["male_worksuit01.mhclo", "female_casualsuit02.mhclo"],
-        "fantasy": list(_elegant),
-        "armor": list(_elegant),
-        "dress": list(_elegant),
-        "scifi": ["male_casualsuit03.mhclo", "female_casualsuit02.mhclo"],
-        "rogue": list(_elegant),
-        "mage": list(_elegant),
+    # basemesh, so female variants are tried first — unless the recipe has
+    # a beard, in which case the male cut is tried first (better fit).
+    def _gender_order(suffixes):
+        beard = str(params.get("beard", "none")).strip().lower()
+        prefixes = ("male_", "female_") if beard not in ("", "none", "0") else ("female_", "male_")
+        return [pre + suf for suf in suffixes for pre in prefixes]
+
+    outfit_suffixes = {
+        "casual": ["casualsuit01.mhclo", "casualsuit02.mhclo"],
+        "sport": ["sportsuit01.mhclo", "casualsuit02.mhclo"],
+        "formal": ["elegantsuit01.mhclo"],
+        "work": ["worksuit01.mhclo", "casualsuit02.mhclo"],
+        "fantasy": ["elegantsuit01.mhclo"],
+        "armor": ["elegantsuit01.mhclo"],
+        "dress": ["elegantsuit01.mhclo"],
+        "scifi": ["casualsuit03.mhclo", "casualsuit01.mhclo"],
+        "rogue": ["elegantsuit01.mhclo"],
+        "mage": ["elegantsuit01.mhclo"],
     }
-    try_asset(outfit_assets.get(str(params.get("outfit", "casual")), []), "clothes", "Clothes")
+    outfit_key = str(params.get("outfit", "casual"))
+    clothes_ok = try_asset(_gender_order(outfit_suffixes.get(outfit_key, [])), "clothes", "Clothes")
+    # Pack suits end at the ankles (bare feet in renders); add pack shoes
+    # for the pants outfits. (Formal/fantasy/etc. keep their own footwear
+    # look — sneakers with a blazer would clash.)
+    if clothes_ok and outfit_key in ("casual", "sport", "work", "scifi"):
+        try_asset(["shoes01.mhclo", "shoes02.mhclo"], "clothes", "Clothes")
 
 
     # --- Export ------------------------------------------------------------ #

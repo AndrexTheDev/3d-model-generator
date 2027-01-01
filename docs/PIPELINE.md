@@ -792,3 +792,15 @@ The MPFB baker now supports the full procedural character clip list —
 idle, walk, run, jump, wave, sit, dance, talk — all strict-validated.
 Verified locally with three-quarter renders (dance accent, talk gesture).
 
+### 10.30 Gender-aware outfit order + shoes (2026-12-31)
+
+Outfit candidate ordering is now gender-aware: recipes with a beard try
+the pack's male cuts first, others try female cuts first (the basemesh
+blends gender=0.5 over a female base). Suffix groups
+(`casualsuit01`, `elegantsuit01`, …) are expanded per gender prefix, so
+fallback chains stay short. Additionally, the pants outfits
+(casual/sport/work/scifi) now add pack shoes (`shoes01`) when the suit
+attached — pack suits end at the ankles and previously rendered bare
+feet. Verified locally: bearded recipe picks `male_casualsuit01` +
+`shoes01` (7 meshes, strict-valid, shoes fit).
+
