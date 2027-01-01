@@ -1,0 +1,261 @@
+name: Create release (desktop + headless binaries)
+
+# Builds the Windows desktop installer and the Linux/Windows headless
+# binaries (same recipes as desktop.yml / headless.yml, with the
+# release version stamped into desktop/package.json, tauri.conf.json
+# and Cargo.toml), then creates a GitHub Release carrying all three
+# as downloadable assets. Manual-only via workflow_dispatch; creates
+# a DRAFT by default so notes/assets can be reviewed before publishing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 0.1.0 (tag becomes v<version>)"
+        required: true
+        default: "0.1.0"
+        type: string
+      draft:
+        description: "Create as draft release (unpublished until reviewed)"
+        required: true
+        default: true
+        type: boolean
+      prerelease:
+        description: "Mark as prerelease"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Validate version string
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version must be MAJOR.MINOR.PATCH (got '$VERSION')"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release version $VERSION (tag v$VERSION)"
+
+  desktop:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Stamp release version into desktop sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RELEASE_VERSION" <<'PYEOF'
+          import json, pathlib, re, sys
+          v = sys.argv[1]
+          for name in ("desktop/package.json", "desktop/src-tauri/tauri.conf.json"):
+              p = pathlib.Path(name)
+              data = json.loads(p.read_text(encoding="utf-8"))
+              data["version"] = v
+              p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          p = pathlib.Path("desktop/src-tauri/Cargo.toml")
+          lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+          in_pkg = done = False
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("["):
+                  in_pkg = stripped == "[package]"
+              elif in_pkg and not done and re.match(r"version\s*=", stripped):
+                  lines[i] = re.sub(r'"[^"]*"', '"%s"' % v, line, count=1)
+                  done = True
+          if not done:
+              raise SystemExit("Cargo.toml [package] version not found")
+          p.write_text("".join(lines), encoding="utf-8")
+          print("version stamped:", v)
+          PYEOF
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Tauri app (Windows installer)
+        working-directory: desktop
+        shell: bash
+        run: |
+          set +e
+          npm run tauri build > build.log 2>&1; BUILD_EXIT=$?
+          echo "build_exit=$BUILD_EXIT"
+          grep -iE "error(\[|:)|failed to|panic" build.log | tail -n 25 | while IFS= read -r line; do echo "::error::$line"; done
+          echo "--- build.log tail ---"; tail -n 30 build.log
+          exit $BUILD_EXIT
+
+      - name: Prepare release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          SRC="$(ls desktop/src-tauri/target/release/bundle/nsis/*.exe | head -n 1)"
+          cp "$SRC" "release-assets/modelforge-$RELEASE_VERSION-windows-setup.exe"
+          ls -lh release-assets
+
+      - name: Upload desktop asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelforge-windows-setup
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  headless:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: modelforge
+            asset: modelforge-linux-x64
+          - os: windows-latest
+            binary: modelforge.exe
+            asset: modelforge-windows-x64.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build standalone binary
+        run: pyinstaller packaging/modelforge.spec --distpath dist --workpath build
+
+      - name: Smoke — bundle works before it ships
+        shell: bash
+        run: |
+          set +e
+          mkdir -p smoke
+          "./dist/${{ matrix.binary }}" --launcher-help > smoke/help.out 2> smoke/help.err; HELP_EXIT=$?
+          "./dist/${{ matrix.binary }}" --list-generators > smoke/gens.json 2> smoke/gens.err; LIST_EXIT=$?
+          echo "help_exit=$HELP_EXIT list_exit=$LIST_EXIT"
+          tail -n 5 smoke/help.err smoke/gens.err 2>/dev/null | while IFS= read -r line; do echo "::error::$line"; done
+          if [ "$HELP_EXIT" != 0 ] || [ "$LIST_EXIT" != 0 ]; then exit 1; fi
+          python3 -c "import json; d = json.load(open('smoke/gens.json')); assert d['generators'], 'no generators'; print('generators:', len(d['generators']))"
+
+      - name: Prepare release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp "dist/${{ matrix.binary }}" "release-assets/modelforge-$RELEASE_VERSION-${{ matrix.asset }}"
+          ls -lh release-assets
+
+      - name: Upload headless asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: modelforge-headless-${{ matrix.os }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [version, desktop, headless]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: modelforge-*
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh assets
+
+      - name: Write release notes
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## ModelForge 3D — desktop app & standalone headless CLI
+
+          Three downloads, pick your platform:
+
+          - **Windows desktop app** — `modelforge-<VERSION>-windows-setup.exe`
+            Installs the Tauri desktop app (offline generator + gallery,
+            same as the web PWA). Requires the free Microsoft Edge WebView2
+            runtime (preinstalled on Windows 11; the installer offers the
+            bootstrapper on older systems). The installer is currently
+            **unsigned**, so Windows SmartScreen shows a warning on first
+            run ("More info → Run anyway").
+          - **Headless CLI (Linux)** — `modelforge-<VERSION>-linux-x64`
+            `chmod +x` it, then `./modelforge-<VERSION>-linux-x64 --install-blender`
+            once (downloads the official portable Blender, checksum-verified),
+            and generate: `--generator character --preset medium --out-dir out/hero`.
+          - **Headless CLI (Windows)** — `modelforge-<VERSION>-windows-x64.exe`
+            Same flow in PowerShell/cmd: `.\modelforge-<VERSION>-windows-x64.exe --install-blender`.
+
+          The browser version needs no download at all: enable GitHub Pages
+          on the repository (Settings → Pages → Source: GitHub Actions) or
+          serve `docs/` statically — it is a fully offline-capable PWA.
+          Photoreal MPFB2 characters are built in CI (`photoreal.yml`) and
+          published into the web gallery; see `docs/PIPELINE.md`.
+          EOF
+          sed -i "s/<VERSION>/$RELEASE_VERSION/g" release-notes.md
+          cat release-notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_DRAFT: ${{ inputs.draft }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [ "$IS_DRAFT" = "true" ]; then FLAGS+=(--draft); fi
+          if [ "$IS_PRERELEASE" = "true" ]; then FLAGS+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" assets/* \
+            --title "ModelForge $RELEASE_VERSION" \
+            --notes-file release-notes.md "${FLAGS[@]}"
+          gh release view "$RELEASE_TAG" --json url,isDraft,tagName -q '"release: \(.url) tag=\(.tagName) draft=\(.isDraft)"'
