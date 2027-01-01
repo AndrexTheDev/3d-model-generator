@@ -1068,3 +1068,28 @@ staged gallery). The installer is unsigned (SmartScreen warning on
 first run); signing and final icon artwork (current icons are
 generated placeholders) remain follow-up decisions.
 
+### 10.41 Release workflow + v0.1.0 published (2026-12-31)
+
+`release.yml` turns the verified builds into downloadable assets:
+one dispatch stamps the version into `desktop/package.json`,
+`tauri.conf.json` and `Cargo.toml` ([package] only — dependency
+versions untouched, simulation-tested), builds the Windows
+installer and both headless binaries (with bundle smoke tests),
+and creates a GitHub Release (draft by default). v0.1.0 was
+created as a draft, verified via the releases API — assets
+`modelforge-0.1.0-windows-setup.exe` (193.7 MB),
+`modelforge-0.1.0-linux-x64` (18.9 MB) and
+`modelforge-0.1.0-windows-x64.exe` (8.8 MB) — then published:
+https://github.com/AndrexTheDev/3d-model-generator/releases/tag/v0.1.0
+Two release-job bugs were found and fixed en route: `gh` could not
+resolve the repository without a checkout ("not a git repository")
+— fixed by pinning `GH_REPO`; and the headless asset names carried
+a doubled `modelforge-` prefix (a parallel same-file edit had
+clobbered the matrix fix — the misnamed first draft was deleted
+and the release re-dispatched). Draft releases 404 on tag lookup
+by design; publishing creates the tag ref. A fresh API attempt to
+enable GitHub Pages still returns 403 ("Resource not accessible by
+integration"), so that remains a manual repo setting; until then
+the deploy jobs fail after otherwise successful builds/publishes,
+as before.
+
