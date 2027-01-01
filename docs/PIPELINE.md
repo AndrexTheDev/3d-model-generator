@@ -709,7 +709,10 @@ arms swing back) → launch (extension + plantarflexion, arms drive
 overhead) → airborne tuck → land/absorb → stand. The pelvis rides a
 vertical bone-offset curve (−0.30 m crouch … +0.30 m apex) so feet plant
 at crouch/land and clear the ground in flight. Verified locally with
-side-view renders (crouch and apex read correctly).
+side-view renders (crouch and apex read correctly) and in CI (published
+`photoreal-jumper-*`, strict-valid locally). Note: the workflow's
+applied-assets annotations cap out around ten lines, so long builds may
+not surface the "baked clip" line there — the GLB/meta are ground truth.
 
 Reviewing those renders also caught a latent bug in walk/run: for the
 up-pointing spine bones, forward lean is a *positive* pitch around the
