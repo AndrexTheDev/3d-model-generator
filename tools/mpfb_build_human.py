@@ -160,6 +160,57 @@ def _clip_pose(clip, t):
         rot["spine_03"] = (0.0, 0.4 * spine, 0.0)
         rot["neck_01"] = (0.0, -0.35 * spine, 0.0)
         rot["head"] = (0.0, -0.30 * spine, 0.0)
+    elif clip == "wave":
+        # 2 s loop: right arm raises sideways (roll around +Y), forearm
+        # continues up, hand oscillates. Left arm hangs relaxed.
+        w = 2.0 * math.pi * t / 2.0
+
+        def _ss(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3.0 - 2.0 * x)
+
+        def bump(tt, a, b, c, d):
+            if tt < a:
+                return 0.0
+            if tt < b:
+                return _ss((tt - a) / (b - a))
+            if tt < c:
+                return 1.0
+            if tt < d:
+                return 1.0 - _ss((tt - c) / (d - c))
+            return 0.0
+
+        raise_amt = bump(t, 0.15, 0.45, 1.55, 1.85)
+        rot["upperarm_r"] = (0.0, -0.10 * raise_amt, 2.35 * raise_amt)
+        rot["lowerarm_r"] = (0.0, -0.15 * raise_amt, 0.55 * raise_amt)
+        rot["hand_r"] = (0.38 * raise_amt * math.sin(3.0 * w), 0.0, 0.20 * raise_amt)
+        rot["upperarm_l"] = (0.0, 0.015 * math.sin(w + 0.3), 0.06)
+        rot["lowerarm_l"] = (0.0, -0.18, 0.0)
+        rot["spine_03"] = (0.0, 0.012 * math.sin(w), -0.05 * raise_amt)
+        rot["neck_01"] = (0.10 * raise_amt, 0.02, -0.06 * raise_amt)
+        rot["head"] = (0.14 * raise_amt, 0.03, -0.09 * raise_amt)
+        rot["pelvis"] = (0.02 * math.sin(w), 0.0, 0.02 * raise_amt)
+    elif clip == "sit":
+        # 2 s loop: seated on an invisible chair (thighs horizontal, calves
+        # vertical, feet planted), forearms resting forward, breathing.
+        w = math.pi * t  # 2 s period (breathing + slow head drift)
+
+        def fwd(bone, angle):
+            rot[bone] = (0.0, -angle, 0.0)
+
+        for side in ("l", "r"):
+            fwd(f"thigh_{side}", 1.45)
+            fwd(f"calf_{side}", -1.35)          # relative: calf abs ~vertical
+            fwd(f"foot_{side}", 0.10)
+            fwd(f"upperarm_{side}", 0.28)
+            fwd(f"lowerarm_{side}", 0.55)       # forearms angled down onto thighs
+            fwd(f"clavicle_{side}", 0.04)
+        loc["pelvis"] = (0.0, -0.45 + 0.004 * math.sin(w), 0.0)
+        rot["pelvis"] = (0.0, 0.06, 0.0)
+        rot["spine_02"] = (0.0, 0.08 + 0.008 * math.sin(w), 0.0)
+        rot["spine_03"] = (0.0, 0.04 + 0.012 * math.sin(w), 0.0)
+        rot["neck_01"] = (0.04 * math.sin(w * 0.5 + 0.7), -0.06, 0.0)
+        rot["head"] = (0.05 * math.sin(w * 0.5 + 0.7), -0.04, 0.0)
     elif clip == "walk":
         p = 2.0 * math.pi * t  # 1 s period, two steps
 
@@ -189,7 +240,7 @@ def _clip_pose(clip, t):
     return rot, loc
 
 
-_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9}
+_CLIP_DURATIONS = {"idle": 2.0, "walk": 1.0, "run": 0.7, "jump": 0.9, "wave": 2.0, "sit": 2.0}
 
 
 def _bake_clip(armature_obj, clip="idle", fps=30):
@@ -223,7 +274,12 @@ def _bake_clip(armature_obj, clip="idle", fps=30):
         raise RuntimeError("no known game_engine bones found on armature")
 
     bpy.context.scene.render.fps = fps
-    step = max(1, fps // 6) if clip == "idle" else 2
+    if clip in ("idle", "sit"):
+        step = max(1, fps // 6)
+    elif clip == "wave":
+        step = 3
+    else:
+        step = 2
     frames = list(range(1, last_frame + 1, step))
     if frames[-1] != last_frame:
         frames.append(last_frame)
@@ -630,7 +686,7 @@ def main():
         "bones": bones,
         "animations": [baked_clip] if baked_clip else [],
         "photoreal": True,
-        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump clips baked procedurally (see PIPELINE §10.9/§10.19/§10.22-10.24).",
+        "note": "Rigged human from MPFB2 (GameEngine rig). Idle/walk/run/jump/wave/sit clips baked procedurally (see PIPELINE §10.19-§10.25).",
         # Mirror of the Blender pipeline's meta "output" block so that
         # tools/publish_model.py builds a complete gallery entry.
         "output": {

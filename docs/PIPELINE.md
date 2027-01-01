@@ -722,3 +722,15 @@ Walk's error was negligible (0.05 rad), run's lean was backwards
 signed consistently (lean +, gaze counter −), verified by re-renders.
 The runner gallery entry was re-published with the fix.
 
+### 10.25 MPFB wave + sit clips (2026-12-31)
+
+Completed the character clip set with **wave** (2 s: right arm raises
+sideways via roll, forearm continues up, hand oscillates at 3× base
+frequency, head tilts toward the raised hand) and **sit** (2 s:
+invisible-chair pose — pelvis dropped 0.45 m, thighs horizontal, calves
+vertical with feet planted, forearms resting toward the knees, subtle
+breathing/head drift). The MPFB baker now supports
+idle/walk/run/jump/wave/sit — the full clip list of the procedural
+character generator except dance/talk (flavor clips). Verified locally
+with three-quarter (wave) and side (sit) renders.
+
