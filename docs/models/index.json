@@ -73,6 +73,7 @@
       "talk"
     ],
     "expression": "neutral",
+    "visemes": 22,
     "duration_seconds": null,
     "created_at": "2027-01-01T14:50:13Z"
   },
@@ -610,6 +611,48 @@
     ],
     "duration_seconds": null,
     "created_at": "2027-01-01T10:16:58Z"
+  },
+  {
+    "id": "untitled-model-6638e927",
+    "name": "Untitled Model",
+    "generator": "character",
+    "preset": "medium",
+    "seed": 42,
+    "glb": "models/untitled-model-6638e927/model.glb",
+    "meta": "models/untitled-model-6638e927/model.meta.json",
+    "recipe": "models/untitled-model-6638e927/recipe.json",
+    "thumbnail": "models/untitled-model-6638e927/thumbnail.jpg",
+    "draco": false,
+    "bytes": 4324428,
+    "sha256": "6638e9271c4740ab4165c3292ba979236c2c6ce7ee8a21aa43b4ddb34c46c159",
+    "triangles": 45544,
+    "target_triangles": 90000,
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.R",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "shoulder.L",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L"
+    ],
+    "animations": [
+      "idle"
+    ],
+    "duration_seconds": 4.0,
+    "created_at": "2027-01-01T00:21:09Z"
   },
   {
     "id": "photoreal-jumper-9c7182d3",
