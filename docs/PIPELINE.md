@@ -928,3 +928,26 @@ return to neutral at both loop ends); CI run 53154276946 separately
 verifies the wave+smile envelope path on classic units. Gallery
 now has 24 models.
 
+### 10.36 Viseme variants + index visemes field (2026-12-31)
+
+`publish_model.py` now records the builder's viseme channel count
+in the gallery index (`visemes`, mirroring `expression`); the
+existing `talking-human-visemes-5ffbe507` entry was backfilled
+with 22. `origin/main` (one bot publish,
+`untitled-model-6638e927`) was merged into the PR branch:
+`index.json` unioned by `id` (25 entries), dropping
+`photoreal-human-22374d49`, which §10.33 had intentionally
+replaced — the naive union resurrected its dangling entry.
+PR #3 is mergeable again. The remaining §10.35 variants were
+published and probe-verified with the real packs:
+Meta-viseme talk `talking-human-meta-visemes-9cabec44`
+(CI 53154946481; 15 `viseme_*` channels, deltas 3–18 mm,
+segment phonemes resolve to Meta names, `viseme_sil` neutral;
+index `visemes: 15`); wave+smile
+`waving-human-smile-a6b708c8` (CI 53155065767; envelope peaks
+at the full preset 1.0/0.5/0.3 mid-clip with static weights 0 —
+the expression is animated, not frozen); ARKit+Microsoft talk
+`talking-human-arkit-visemes-db38353c` (CI 53155180007;
+94 morph keys, static ARKit smile 0.9/0.3/0.2 held while the
+22 Microsoft visemes animate on top). Gallery now has 28 models.
+
