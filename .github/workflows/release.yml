@@ -226,8 +226,8 @@ jobs:
           Three downloads, pick your platform:
 
           - **Windows desktop app** — `modelforge-<VERSION>-windows-setup.exe`
-            Installs the Tauri desktop app (offline generator + gallery,
-            same as the web PWA). Requires the free Microsoft Edge WebView2
+            Installs the Tauri desktop app (offline generator + bundled
+            gallery). Requires the free Microsoft Edge WebView2
             runtime (preinstalled on Windows 11; the installer offers the
             bootstrapper on older systems). The installer is currently
             **unsigned**, so Windows SmartScreen shows a warning on first
@@ -239,11 +239,14 @@ jobs:
           - **Headless CLI (Windows)** — `modelforge-<VERSION>-windows-x64.exe`
             Same flow in PowerShell/cmd: `.\modelforge-<VERSION>-windows-x64.exe --install-blender`.
 
-          The browser version needs no download at all: enable GitHub Pages
-          on the repository (Settings → Pages → Source: GitHub Actions) or
-          serve `docs/` statically — it is a fully offline-capable PWA.
-          Photoreal MPFB2 characters are built in CI (`photoreal.yml`) and
-          published into the web gallery; see `docs/PIPELINE.md`.
+          No account and no web hosting are involved: the Windows desktop
+          app and the headless CLIs above are the distribution (ModelForge
+          is a desktop application, §10.44). For development you can also
+          serve the app shell locally (`python3 -m http.server --directory
+          docs`) — fully offline-capable, gallery included. Photoreal MPFB2
+          characters are built in CI (`photoreal.yml`) and published into
+          the gallery that ships inside the desktop app; see
+          `docs/PIPELINE.md`.
           EOF
           sed -i "s/<VERSION>/$RELEASE_VERSION/g" release-notes.md
           cat release-notes.md

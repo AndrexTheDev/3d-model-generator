@@ -1,10 +1,11 @@
 # ModelForge 3D — Desktop app (Tauri, Windows)
 
-A native Windows shell (Tauri 2) around the existing static web app in
-`../docs`. The frontend is staged verbatim into `www/` by
+A native Windows shell (Tauri 2) around the app shell in `../docs`
+(the primary product surface since §10.44 — there is no hosted
+website anymore). The frontend is staged verbatim into `www/` by
 `scripts/prepare.mjs` (including the bundled gallery models), so the
-desktop app behaves exactly like the offline PWA: full generator,
-local gallery (IndexedDB), GLB export — no network needed.
+desktop app is fully offline: full generator, local gallery
+(IndexedDB), GLB export — no network needed.
 
 Windows-only by design decision: Linux users get the powerful path via
 the standalone headless CLI (`modelforge`, see `../packaging/` and
