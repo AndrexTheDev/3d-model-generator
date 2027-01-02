@@ -1093,3 +1093,27 @@ integration"), so that remains a manual repo setting; until then
 the deploy jobs fail after otherwise successful builds/publishes,
 as before.
 
+### 10.42 Final desktop icon + CI site smoke (2026-12-31)
+
+The desktop icons are no longer placeholders: they are generated
+from the site favicon's visual language — an orange-to-pink
+diagonal gradient (`#ff8c42` → `#ff5e7a`) rounded tile with a white
+isometric cube wireframe — exported at 32/128/256 px plus a
+multi-size ICO. Verified by desktop build run 53285118540
+(installer artifact 193,737,365 bytes). Note the published v0.1.0
+installer still carries the placeholder icons; the final artwork
+ships with the next release build.
+
+The CI `checks` job now also serves `docs/` locally and asserts
+HTTP 200 for `/`, `index.html`, `sw.js`, `manifest.webmanifest`,
+`models/index.json`, the vendored three.js module and `favicon.svg`,
+plus the `glTF` magic bytes of the first gallery GLB (run
+53285116327, checks + build-smoke green). One implementation
+detail mattered: the GLB probe downloads to a temp file before
+`head -c 4`, because `curl | head` dies on SIGPIPE under
+`pipefail` (caught by the local rehearsal of the step). This is
+the deployment-readiness gate for GitHub Pages: the same tree that
+passes locally/CI is what the deploy workflow will publish once
+the maintainer enables Pages in repo settings (API still 403, as
+documented in §10.41).
+
