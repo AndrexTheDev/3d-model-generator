@@ -246,7 +246,7 @@ NSIS installer with `npm ci && npm run tauri build` inside `desktop/`
 (CI: `.github/workflows/desktop.yml` on `windows-latest`). Linux
 users use the standalone headless CLI above instead (by decision, the
 desktop shell is Windows-only). Details: `docs/PIPELINE.md`
-§10.39–10.41 and `desktop/README.md`. Binaries for every release
+§10.39–10.42 and `desktop/README.md`. Binaries for every release
 (Windows installer + Linux/Windows headless CLI) are attached on the
 [GitHub Releases page](https://github.com/AndrexTheDev/3d-model-generator/releases)
 — or build your own with `.github/workflows/release.yml`.
@@ -320,7 +320,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
-  `docs/PIPELINE.md` §10.9–10.41) produces a dressed, rigged MakeHuman
+  `docs/PIPELINE.md` §10.9–10.42) produces a dressed, rigged MakeHuman
   character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
   dance/talk clips, optional root motion, and facial-expression morph
   targets (smile/sad/angry/surprised; optional ARKit faceunits01 pack

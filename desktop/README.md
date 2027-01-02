@@ -46,5 +46,6 @@ npm run tauri dev
   download gallery models on demand instead of bundling them.
 - The installer is currently unsigned, so Windows SmartScreen shows a
   warning on first run. Code signing requires a certificate (phase 2).
-- Icons in `src-tauri/icons/` are programmatically generated
-  placeholders (isometric cube); replace with final artwork as needed.
+- Icons in `src-tauri/icons/` carry the final branded artwork
+  (favicon-matching orange-to-pink gradient tile, white cube
+  wireframe), generated at 32/128/256 px plus a multi-size ICO.
