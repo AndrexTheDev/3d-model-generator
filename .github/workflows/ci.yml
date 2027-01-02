@@ -50,6 +50,29 @@ jobs:
             echo "OK $f"
           done
 
+      - name: Static site smoke (docs/ serves correctly)
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8137 --directory docs > /dev/null 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          # Give the server a moment to bind (retry the first probe).
+          for _ in 1 2 3 4 5; do
+            curl -s -o /dev/null "http://127.0.0.1:8137/" && break || sleep 1
+          done
+          for path in "/" "/index.html" "/sw.js" "/manifest.webmanifest" "/models/index.json" "/vendor/three/three.module.min.js" "/favicon.svg"; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8137$path")"
+            echo "$path -> $code"
+            test "$code" = "200"
+          done
+          FIRST_GLB="$(python3 -c "import json; print(json.load(open('docs/models/index.json'))[0]['glb'].removeprefix('models/'))")"
+          TMP_GLB="$(mktemp)"
+          curl -s "http://127.0.0.1:8137/models/$FIRST_GLB" -o "$TMP_GLB"
+          MAGIC="$(head -c 4 "$TMP_GLB")"
+          echo "first gallery GLB: $FIRST_GLB magic=$MAGIC"
+          test "$MAGIC" = "glTF"
+          echo "site smoke OK"
+
       - name: Smoke-test every generator recipe
         run: |
           set -euo pipefail
