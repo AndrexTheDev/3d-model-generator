@@ -178,6 +178,59 @@ class TestNormalizeRecipe(unittest.TestCase):
         self.assertGreater(cfg["target_tris"], recipes.preset_config("low")["target_tris"])
         self.assertEqual(recipes.preset_config("bogus"), recipes.preset_config("medium"))
 
+    def test_nan_and_inf_values(self):
+        # NaN must fall back to the default (not clamp to the range max);
+        # +/-inf clamp to the nearest bound like any large finite value.
+        import math
+        r = recipes.normalize_recipe({"generator": "character", "params": {"height": math.nan}})
+        self.assertEqual(r["params"]["height"], 1.75)
+        r = recipes.normalize_recipe({"generator": "character", "params": {"height": math.inf}})
+        self.assertEqual(r["params"]["height"], 2.2)
+        r = recipes.normalize_recipe({"generator": "character", "params": {"height": -math.inf}})
+        self.assertEqual(r["params"]["height"], 1.2)
+
+
+class TestExplicitParamErrors(unittest.TestCase):
+    """Strict validation for explicit CLI params (beta finding F1)."""
+
+    def test_valid_params_pass(self):
+        self.assertEqual(recipes.explicit_param_errors(
+            "character", {"height": 1.9, "beard": "full", "root_motion": True}), [])
+        self.assertEqual(recipes.explicit_param_errors("car", {"style": "suv"}), [])
+        self.assertEqual(recipes.explicit_param_errors("character", {}), [])
+
+    def test_unknown_parameter_reported(self):
+        errs = recipes.explicit_param_errors("car", {"body_style": "suv"})
+        self.assertEqual(len(errs), 1)
+        self.assertIn("body_style", errs[0])
+        self.assertIn("style", errs[0])  # lists the valid names
+
+    def test_invalid_enum_reported(self):
+        errs = recipes.explicit_param_errors("character", {"hair_style": "purple-spiky"})
+        self.assertEqual(len(errs), 1)
+        self.assertIn("hair_style", errs[0])
+        # bool passed for an enum param (the mane=true scripting mistake)
+        errs = recipes.explicit_param_errors("creature", {"mane": True})
+        self.assertEqual(len(errs), 1)
+        self.assertIn("mane", errs[0])
+
+    def test_out_of_range_and_wrong_type_reported(self):
+        self.assertTrue(recipes.explicit_param_errors("character", {"height": 99}))
+        self.assertTrue(recipes.explicit_param_errors("character", {"height": "tall"}))
+        self.assertTrue(recipes.explicit_param_errors("character", {"height": True}))
+        import math
+        self.assertTrue(recipes.explicit_param_errors("character", {"height": math.nan}))
+        self.assertTrue(recipes.explicit_param_errors("character", {"height": math.inf}))
+
+    def test_bad_color_and_bool_reported(self):
+        self.assertTrue(recipes.explicit_param_errors("character", {"skin_tone": "red"}))
+        self.assertTrue(recipes.explicit_param_errors("character", {"root_motion": "banana"}))
+        self.assertEqual(recipes.explicit_param_errors(
+            "character", {"skin_tone": "#ff8c42", "root_motion": 1}), [])
+
+    def test_unknown_generator_reported(self):
+        self.assertTrue(recipes.explicit_param_errors("nope", {"height": 1.0}))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -554,18 +554,25 @@ function buildHumanoid(p, cfg, robot) {
 
     // Hair
     const hairStyle = p.hair_style || "short";
-    const cap = (frontLen, scale = 1.08) => {
+    // Tilt the cap backwards (rotation.x < 0 lifts the front edge) so the
+    // hairline sits above the brows/eyes instead of covering the face —
+    // a uniform thetaLength cap otherwise hides the whole face from the
+    // front (beta finding F2/§10.43). With frontLen 1.55 + tilt -0.4 the
+    // front edge lands at ~66° from the crown pole (brows ~70°, eyes ~83°),
+    // while the back still reaches ~112° (below the ears).
+    const cap = (frontLen, scale = 1.08, tilt = -0.4) => {
       const g = new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, frontLen);
       const m = mesh(g, hairM, 0, hc + headRz * 0.10, hry * 0.06);
       m.scale.set(hrx * scale, headRz * scale, hry * scale);
+      m.rotation.x = tilt;
       head.add(m);
       return m;
     };
-    if (hairStyle === "short") cap(2.0);
-    else if (hairStyle === "curly") cap(2.1, 1.2);
+    if (hairStyle === "short") cap(1.55);
+    else if (hairStyle === "curly") cap(1.62, 1.2);
     else if (hairStyle === "bald") { /* nothing */ }
     else {
-      cap(1.9);
+      cap(1.55);
       if (hairStyle === "long") {
         const backLen = H * (0.16 + (p.hair_length ?? 0.5) * 0.38);
         const back = mesh(capsule(H * 0.062, backLen, seg), hairM, 0, hc + headRz * 0.4 - backLen / 2, -hry * 0.78);
@@ -592,12 +599,14 @@ function buildHumanoid(p, cfg, robot) {
       head.add(beardM2);
     }
     if (outfit === "armor") {
-      const helm = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.2), metalM, 0, hc + headRz * 0.08, hry * 0.05);
+      const helm = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 1.95), metalM, 0, hc + headRz * 0.08, hry * 0.05);
       helm.scale.set(hrx * 1.14, headRz * 1.14, hry * 1.14);
+      helm.rotation.x = -0.65; // face opening: front edge above the eyes
       head.add(helm);
     } else if (outfit === "rogue") {
-      const hood = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 2.05), bottomM, 0, hc + headRz * 0.10, -hry * 0.10);
+      const hood = mesh(new THREE.SphereGeometry(1, seg, Math.max(10, seg * 0.6), 0, Math.PI * 2, 0, 1.9), bottomM, 0, hc + headRz * 0.10, -hry * 0.10);
       hood.scale.set(hrx * 1.27, headRz * 1.25, hry * 1.25);
+      hood.rotation.x = -0.55; // hood frames the face instead of covering it
       head.add(hood);
     } else if (outfit === "mage") {
       const hatY = hc + headRz * 0.72;

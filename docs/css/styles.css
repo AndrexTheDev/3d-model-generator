@@ -7,7 +7,7 @@
   --border-strong: #303a4a;
   --text: #e8edf4;
   --muted: #93a1b3;
-  --faint: #647186;
+  --faint: #8494ab; /* ≥5.6:1 on panels — WCAG AA for the small notes using it (F6/§10.43) */
   --accent: #ff8c42;
   --accent-2: #59d8ff;
   --accent-grad: linear-gradient(135deg, #ff8c42, #ff5e7a);

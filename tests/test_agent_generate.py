@@ -128,6 +128,35 @@ class TestMainDryRunAndEnv(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(payload["status"], "invalid_arguments")
 
+    def test_invalid_set_param_rejected(self):
+        # Beta finding F1: explicit --set typos must fail loudly (exit 1,
+        # JSON payload) instead of silently building the default model.
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main([
+                "--generator", "car", "--set", "body_style=suv",
+                "--dry-run", "--out-dir", tmp,
+            ])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "invalid_arguments")
+        self.assertIn("body_style", payload["error"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main([
+                "--generator", "character", "--set", "hair_style=purple-spiky",
+                "--dry-run", "--out-dir", tmp,
+            ])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "invalid_arguments")
+
+    def test_broken_params_json_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, payload = run_main([
+                "--generator", "character", "--params-json", "{broken",
+                "--dry-run", "--out-dir", tmp,
+            ])
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "invalid_arguments")
+
     def test_effective_argv_strips_blender_args(self):
         self.assertEqual(
             agent._effective_argv(["-b", "--python", "x.py", "--", "--generator", "car"]),

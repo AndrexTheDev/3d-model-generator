@@ -1117,3 +1117,86 @@ passes locally/CI is what the deploy workflow will publish once
 the maintainer enables Pages in repo settings (API still 403, as
 documented in §10.41).
 
+### 10.43 Systematic beta test of the whole application (2026-12-30)
+
+A full heart-and-kidneys pass over every subsystem, each block
+verified with reproduced evidence rather than assumed green:
+
+- **Python core:** 66 unit tests + `py_compile`; combinatorial sweep
+  of all 132 generator×preset×clip combinations and 270 parameter
+  extreme cases; hostile-input fuzzing of `normalize_recipe`
+  (out-of-range/NaN/inf/wrong-type values, unknown generators,
+  `../../` names, script-tag names) — no crashes, everything clamped
+  or defaulted, and web-side `escapeHtml` covers gallery names.
+- **Real Blender builds (bpy 5.0.1):** all 8 generators at low, all
+  33 animation clips (each GLB carries exactly its named clip),
+  30 feature combinations (all 9 outfits, beard/glasses, wings/
+  mane/tail styles, bullbar/roof box, blade styles, shield shapes,
+  root motion, Draco), 4 shipped examples, and the high preset —
+  which reproduced the gallery Demo Hero (High) exactly
+  (283,200 triangles, deterministic). Root-motion walk measured
+  −4.461 m pelvis travel via Blender GLB import vs 0.0 m in-place;
+  Draco output carries `KHR_draco_mesh_compression` at ~half size.
+- **Web PWA (headless Chromium, desktop + mobile viewports):**
+  generator/preset/clip switching, sliders/name/seed, save/load/
+  delete designs, corrupted share links, share-link restore,
+  valid + invalid file imports, offline `.glb` builds for all
+  8 generators (magic + strict external validation of walk/drive
+  exports), multi-preset offline build, gallery rendering and
+  GLB viewing, token save/clear, dispatch-without-token messaging,
+  service-worker offline reload — all with zero console errors on
+  the happy paths.
+- **Gallery & static assets:** all entries strict-validated
+  (`validate_glb --strict`), SHA-256/size/index consistency, no
+  orphan directories, SW precache manifest (21 assets) and HTML
+  references all resolve, manifest/favicon present, desktop
+  version consistent across `package.json`/`tauri.conf.json`/
+  `Cargo.toml` and final icons correctly sized, all 7 workflow
+  YAMLs parse, README links resolve.
+
+Six findings (F1–F6), each fixed and re-verified in the same pass:
+
+- **F1 (CLI silent failures):** `agent_generate.py`/`make_recipe.py`
+  `--set`/`--params-json` silently ignored unknown keys and invalid
+  enum values (exit 0, default model built — this pass initially
+  produced false "passes" for `backpack=twin_tanks`, `mane=true`,
+  `body_style=suv`). New `recipes.explicit_param_errors()` validates
+  explicit params strictly (unknown key / enum / type / non-finite /
+  out-of-range / color) in both CLIs; agent contract returns the
+  `invalid_arguments` JSON payload (exit 1), including for broken
+  `--params-json` instead of a traceback. Untrusted recipe files keep
+  the tolerant `normalize_recipe` behaviour. +9 regression tests
+  (75 total, all green).
+- **F2 (preview hair hid the face):** the browser preview's uniform
+  hair/helm/hood sphere caps (thetaLength ~2.0–2.2) covered forehead
+  and eyes, so the default character appeared faceless/back-facing.
+  Caps are now tilted backwards (`rotation.x` −0.4 hair, −0.65 helm,
+  −0.55 hood) with shorter thetaLength, putting the front hairline
+  above brows/eyes while keeping back/side coverage. Verified by
+  screenshots for short/curly/long hair, armor and rogue. Blender
+  builds were never affected.
+- **F3 (NaN clamp):** a NaN float param clamped to the range maximum
+  instead of the default (`max(lo, min(hi, nan))`); now falls back
+  to the spec default (±inf still clamps to the bound).
+- **F4 (car wheel animations fragmented):** Blender `drive` GLBs
+  exported 5 animations — `drive` plus per-wheel `Wheel.NAction`
+  clips — so single-clip playback (web viewer default) showed
+  static wheels. `finish_and_export` now merges all extra
+  animations into the named clip post-export (dedup by node+path),
+  the same proven pattern as the MPFB morph merge. Verified: drive
+  builds as one 8-channel clip targeting body + all 4 wheels;
+  existing gallery cars regenerate on their next publish.
+- **F5 (escaping):** saved-design list interpolated generator/
+  preset/seed unescaped (name already was); all values now pass
+  through `escapeHtml`, as does the local-gallery thumbnail URL.
+- **F6 (contrast):** `--faint` small-note text sat at 3.5–3.9:1
+  (below WCAG AA 4.5:1); raised to `#8494ab` (5.7:1 on panels).
+
+Also merged `main` back into the working branch during the pass
+(gallery 35 → 37 entries; both new models strict-validate).
+Service-worker cache bumped to `modelforge-v8`. Known remaining
+items outside this pass (unchanged): GitHub Pages still needs the
+manual repo-settings enable (API 403), v0.1.0's installer predates
+the final icons (next release), existing gallery car GLBs keep
+their `Wheel.*` clips until regenerated, and desktop installers
+remain unsigned.

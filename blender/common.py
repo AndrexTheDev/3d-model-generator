@@ -777,6 +777,74 @@ def evaluated_triangles(obj, depsgraph):
         return 0
 
 
+def _merge_glb_animations(glb_path, clip_name):
+    """Fold every exported animation into the single named clip (post-export).
+
+    With ``export_animation_mode="ACTIONS"`` the exporter emits one glTF
+    animation per Blender action. Generators that keyframe helper objects
+    (e.g. the car's wheel hubs) therefore produce extra ``Wheel.NAction``
+    clips, and single-clip playback (our web viewer, most engines) would
+    miss the wheel spin entirely. Merge all channels/samplers into the
+    clip named ``clip_name`` (sampler indices remapped, duplicate
+    node+path channels dropped in favour of the clip's own, binary chunk
+    untouched). No-op for single-animation files. Beta finding F4/§10.43.
+    """
+    import json as _json
+    import struct as _struct
+
+    try:
+        with open(glb_path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return
+    if data[:4] != b"glTF":
+        return
+    json_len = _struct.unpack("<I", data[12:16])[0]
+    gltf = _json.loads(data[20:20 + json_len])
+    anims = gltf.get("animations") or []
+    if len(anims) < 2:
+        return
+    keep_idx = next((i for i, a in enumerate(anims) if a.get("name") == clip_name), 0)
+    keep = anims[keep_idx]
+    merged_channels = list(keep.get("channels", []))
+    merged_samplers = list(keep.get("samplers", []))
+    seen = {
+        (ch.get("target", {}).get("node"), ch.get("target", {}).get("path"))
+        for ch in merged_channels
+    }
+    for i, anim in enumerate(anims):
+        if i == keep_idx:
+            continue
+        offset = len(merged_samplers)
+        merged_samplers.extend(anim.get("samplers", []))
+        for chan in anim.get("channels", []):
+            target = chan.get("target", {})
+            key = (target.get("node"), target.get("path"))
+            if key in seen:
+                continue
+            seen.add(key)
+            merged_channels.append(
+                {"sampler": chan["sampler"] + offset, "target": target}
+            )
+    keep["channels"] = merged_channels
+    keep["samplers"] = merged_samplers
+    gltf["animations"] = [keep]
+    json_bytes = _json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * ((4 - len(json_bytes) % 4) % 4)
+    rest = data[20 + json_len:]
+    total = 12 + 8 + len(json_bytes) + len(rest)
+    out = bytearray()
+    out += b"glTF" + _struct.pack("<II", 2, total)
+    out += _struct.pack("<I", len(json_bytes)) + b"JSON" + json_bytes
+    out += rest
+    with open(glb_path, "wb") as fh:
+        fh.write(bytes(out))
+    print(
+        f"EXPORT: merged {len(anims) - 1} extra animation(s) into {clip_name!r} "
+        f"({len(merged_channels)} channels)"
+    )
+
+
 def finish_and_export(recipe, preset_cfg, out_glb, out_blend):
     """Frame the scene from the active action, save .blend, export GLB."""
     scene = bpy.context.scene
@@ -862,6 +930,12 @@ def finish_and_export(recipe, preset_cfg, out_glb, out_blend):
             print("DRACO_UNAVAILABLE: retrying export without Draco")
         bpy.ops.export_scene.gltf(**exporter_kwargs)
         draco = False
+
+    # Single-clip guarantee: fold helper-object actions (car wheels, ...)
+    # into the named clip so every viewer plays the complete animation.
+    _merge_glb_animations(out_glb, clip_name)
+    if any(a.name == clip_name for a in bpy.data.actions):
+        action_name = clip_name
 
     return {
         "triangles": int(total_tris),
