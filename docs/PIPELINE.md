@@ -7,10 +7,15 @@ quality presets. It is the “why” companion to the [README](../README.md).
 ## 1. Requirements distilled
 
 1. **Zero recurring cost.** Everything must run on free tiers forever:
-   GitHub Pages (static hosting) + GitHub Actions (CI) + open-source tools.
-2. **Phone-first.** The designer may only have a phone. The phone can never
-   run Blender (no mobile Blender exists), so *all* heavy work is delegated
-   to CI and the phone only produces a small recipe + views the result.
+   GitHub Actions (CI + release binaries) + open-source tools. There is
+   no hosted deployment — see §10.44 (this item originally named GitHub
+   Pages hosting; the decision was reversed in favour of the desktop
+   application).
+2. **Desktop-app-first (formerly phone-first).** The product is a Windows
+   desktop app with a Linux/Windows headless CLI (§10.39/§10.44). The
+   original phone-first rationale (phone produces a recipe, CI builds)
+   still shapes the recipe contract and the token-based CI dispatch,
+   but the phone browser is no longer a supported primary surface.
 3. **Characters first**, but vehicles/props/vegetation with the same system.
 4. **Animation included**, redistributable, no external mocap dependency.
 5. **Deterministic & reproducible**: same recipe ⇒ same model, offline,
@@ -235,10 +240,14 @@ worst case (700k tris, tens of MB, several minutes) — by design you opt in.
 
 ## 9. Roadmap
 
-1. **MPFB2 backend (optional)** — scaffolded (§10.10): pinned setup script,
-   headless build script and a manual-only workflow exist; not yet exercised
-   in CI (local pip-`bpy` cannot install extensions). Animation-clip
-   retargeting to the GameEngine rig remains open.
+0. **Distribution = desktop application** — decided (§10.44): Windows GUI
+   (Tauri) + Linux/Windows headless CLI via GitHub Releases; GitHub Pages
+   hosting dropped. Regular releases bundle fresh gallery content;
+   code signing and in-app update checks are later items. A Linux GUI
+   shell is explicitly not planned (headless CLI covers Linux fully).
+1. **MPFB2 backend (optional)** — done (§10.16–§10.36): CI-verified dressed
+   humans with all clips, root motion, expressions, ARKit faceunits and
+   viseme packs, published into the bundled gallery.
 2. **Draco compression** — done (§10.7).
 3. **Multi-preset build** — done offline (Low+Medium+High in one click); CI thumbnails also done (§10.5).
 4. **Root-motion walk/run** variants — done (§10.6).
@@ -1200,3 +1209,52 @@ manual repo-settings enable (API 403), v0.1.0's installer predates
 the final icons (next release), existing gallery car GLBs keep
 their `Wheel.*` clips until regenerated, and desktop installers
 remain unsigned.
+
+### 10.44 GitHub Pages dropped — desktop application is the product (2026-12-30)
+
+Decision: **no hosted deployment anymore.** ModelForge is distributed
+exclusively as a desktop application — the Windows Tauri GUI plus the
+Linux/Windows headless CLI from GitHub Releases (§10.39/§10.40) — which
+is the distribution agreed earlier and now made the only one. This
+supersedes the Pages-related open items left in earlier sections
+(§10.38's failing `deploy-pages` job, §10.41/§10.42's "enable Pages in
+settings" follow-ups, §10.43's closing note): they are resolved by
+removal, not by enabling anything. Historical sections remain as the
+record of how the project got here; current-state statements in the
+README and in §1/§9 above describe the desktop product.
+
+Changes in this pass:
+
+- **Workflows:** `.github/workflows/pages.yml` deleted; the
+  `deploy-pages` job removed from `generate.yml` (publishing into
+  `docs/models/` stays — the gallery ships inside the desktop app and
+  the next installer/release picks new models up). No workflow deploys
+  a website anymore, so no run can fail on Pages being disabled.
+- **Release notes** (`release.yml`): the "enable GitHub Pages" paragraph
+  replaced with the desktop-first distribution text.
+- **README:** quick start rewritten around downloading the installer /
+  headless binaries from Releases (or serving `docs/` locally for
+  development); "Live site" note, Pages troubleshooting entries and
+  phone-first claims removed; roadmap updated (§9/README are the same
+  decision). A stale "Blender 4.5" mention and the incorrect `file://`
+  serving claim were corrected along the way (pinned build is 5.0.1;
+  serve over localhost HTTP).
+- **App surface:** `detectRepo()` no longer sniffs a `github.io` origin
+  (there is none) and defaults to upstream with editable owner/repo
+  fields for forks; token-panel help and footer text now describe the
+  desktop app and the bundled gallery. `docs/` remains the app shell:
+  staged verbatim into Tauri (`desktop/www/`), servable locally for
+  development, service worker retained for the browser-served case.
+- **Gallery growth model:** CI-published models accumulate in-repo and
+  reach users with the next desktop build/release (the staged gallery
+  is already ~270 MB / 38 models in the installer) instead of via a
+  redeployed website. Release cadence therefore also becomes the
+  gallery-update cadence; on-demand gallery download remains a future
+  option if installer size becomes a problem.
+
+Verified after the change: all workflows parse as YAML, unit tests
+green, JS syntax ok, and a repo-wide grep finds "Pages" only in the
+dated historical sections (§2/§10.x evaluations) and in this decision
+record. Next systematic step after this cleanup: cut **v0.1.1** so the
+final icons (§10.42) and the §10.43 beta fixes ship in the published
+Windows installer and headless binaries.

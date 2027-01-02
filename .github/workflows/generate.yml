@@ -1,9 +1,11 @@
 name: Generate 3D Model
 
-# Builds a procedural model with headless Blender and publishes the GLB to
-# the static site (docs/models/). The optional `presets` input builds and
-# publishes one variant per listed preset in a single run. Triggered by:
-#   1. The website (workflow_dispatch with a user token), or
+# Builds a procedural model with headless Blender and publishes the GLB into
+# the in-repo gallery (docs/models/) — the gallery ships inside the desktop
+# app (see §10.44; there is no hosted-site deployment anymore). The optional
+# `presets` input builds and publishes one variant per listed preset in a
+# single run. Triggered by:
+#   1. The app (workflow_dispatch with a user token), or
 #   2. Manually from the Actions tab, or
 #   3. Pushing a recipe file to requests/*.json (no-token manual path).
 # All on free GitHub-hosted CPU runners. No GPU is used anywhere.
@@ -300,32 +302,3 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-  deploy-pages:
-    needs: generate
-    if: ${{ needs.generate.outputs.published == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Check out latest main (including the just-published model)
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Set up Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4

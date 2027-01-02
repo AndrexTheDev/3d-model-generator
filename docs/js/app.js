@@ -29,13 +29,9 @@ function debounce(fn, ms = 140) {
 }
 
 function detectRepo() {
-  const host = location.hostname;
-  const parts = location.pathname.split("/").filter(Boolean);
-  if (host.endsWith(".github.io")) {
-    const user = host.split(".")[0];
-    if (parts.length === 0 || parts[0] === "index.html") return { owner: user, repo: `${user}.github.io` };
-    return { owner: user, repo: parts[0] };
-  }
+  // ModelForge is a desktop application (§10.44) — there is no hosted
+  // origin to detect the repo from anymore. Default to upstream; the
+  // token panel's owner/repo fields remain editable for forks.
   return { owner: "AndrexTheDev", repo: "3d-model-generator" };
 }
 

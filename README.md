@@ -4,47 +4,53 @@ Create your own procedural **3D models with animation** — characters, robots,
 creatures, cars, swords, trees, rocks and crystals — designed in your browser
 and built as ready-to-use **GLB** files. Two ways to build, both free:
 
-- **Offline build (instant, on your device):** the browser exports a real
-  `.glb` with baked animation immediately — no account, no server, works
-  offline after the first visit (the app is a PWA with a service worker).
-  You can also open your own `.glb`/`.obj` models and recipe files from your
-  device (drag & drop) and keep everything in a local on-device gallery.
+- **Offline build (instant, on your device):** the app exports a real
+  `.glb` with baked animation immediately — no account, no server, fully
+  offline in the desktop app (the same app shell also runs in a browser
+  when served locally). You can also open your own `.glb`/`.obj` models
+  and recipe files from your device (drag & drop) and keep everything in
+  a local on-device gallery.
 - **Blender build (optional, higher detail):** GitHub Actions runs headless
-  Blender and publishes the detailed model back into the site gallery.
+  Blender and publishes the detailed model back into the bundled gallery.
 
-- **100% free**: GitHub Pages hosting + GitHub Actions builds (public repo) + Blender (GPL) + vendored three.js (MIT). No installs, no accounts on third-party services, no paid APIs.
-- **No computer needed**: your phone is enough to design and to build — offline included.
+- **100% free**: GitHub Actions builds (public repo) + Blender (GPL) + vendored three.js (MIT). No accounts on third-party services, no paid APIs.
+- **Desktop app**: ModelForge is a Windows desktop application (Tauri) with a headless CLI for Linux and Windows — see [Releases](https://github.com/AndrexTheDev/3d-model-generator/releases). There is no hosted website (§10.44); the app shell in `docs/` runs inside the desktop app and can be served locally for development.
 - **Open source** (MIT): every generator is plain Python (`bpy`), every recipe is a small JSON file you own.
-- **Mobile & desktop**: the site is a single-page app with a touch-first tab layout on phones and a three-column studio layout on desktop.
-
-> **Live site:** after deploying (see below) your site is at
-> `https://<your-username>.github.io/<repo>/`.
+- **Mobile & desktop layouts**: the app shell is a single-page app with a touch-first tab layout on small screens and a three-column studio layout on desktop.
 
 ---
 
 ## Quick start
 
-### 1. Enable the website (one time, 30 seconds)
+### 1. Get the app (one time)
 
-1. Push this repository to GitHub (make it **public** — that is what makes
-   GitHub Actions and Pages free).
-2. In the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Run the **Deploy website** workflow once (Actions tab → *Deploy website* →
-   *Run workflow*), or push any change under `docs/`.
+ModelForge is distributed as desktop binaries from the
+[GitHub Releases page](https://github.com/AndrexTheDev/3d-model-generator/releases)
+— no web hosting is involved (§10.44):
+
+- **Windows:** download `modelforge-<version>-windows-setup.exe` and run
+  the installer (unsigned — SmartScreen: *More info → Run anyway*).
+  Linux GUI users: none by design — use the headless CLI below.
+- **Linux/Windows headless:** download `modelforge-<version>-linux-x64`
+  (or `-windows-x64.exe`), run `--install-blender` once, then generate
+  from scripts (see *Headless mode* further down).
+- **From source / development:** serve the app shell locally with
+  `python3 -m http.server --directory docs`, or build the desktop app
+  with `npm ci && npm run tauri build` inside `desktop/` (§10.39).
 
 ### 2. Design a model
 
-Open the site, pick a generator (Character is the flagship), tweak sliders,
+Open the app, pick a generator (Character is the flagship), tweak sliders,
 choose a preset and an animation clip. The centre viewport is a live preview.
 
 ### 3. Build it
 
-**Offline (recommended, instant):** press **Build offline in this browser**.
-Your phone/tablet/PC exports the model as a `.glb` (with the selected
-animation baked in) and downloads it — no GitHub account, no connection
-needed after the first visit. Models you build or import this way are kept
-in the **“On this device”** gallery (browser IndexedDB) and can be re-opened,
-downloaded again or deleted at any time.
+**Offline (recommended, instant):** press **Build offline in this browser**
+(the desktop app's WebView). It exports the model as a `.glb` (with the
+selected animation baked in) and downloads it — no GitHub account, no
+connection needed. Models you build or import this way are kept in the
+**“On this device”** gallery (IndexedDB) and can be re-opened, downloaded
+again or deleted at any time.
 
 **High-quality Blender build (optional):** tick *Compress with Draco* for a
 ~30 % smaller .glb (measured: 4.8 MB → 3.3 MB on the sample character;
@@ -55,15 +61,16 @@ in your browser and is used solely to call `api.github.com` to start the
 *Generate 3D Model* workflow.
 
 **Manual (no token):** click **Download recipe**, upload it as
-`requests/latest.json` in your repo (Actions → “Add file” → “Upload files”),
-and commit. The push triggers the same workflow; the finished model appears
-in the site’s gallery a few minutes later.
+`requests/latest.json` in your repo (GitHub → “Add file” → “Upload files”),
+and commit. The push triggers the same workflow; the finished model is
+committed into the in-repo gallery (`docs/models/`) a few minutes later
+and ships with the next desktop build/release.
 
-The build downloads the official Blender 4.5 LTS portable build (cached
-between runs, SHA-256 verified), runs `blender/generate.py` headless,
-validates the GLB, uploads artifacts (GLB + `.blend` + metadata), commits the
-model into `docs/models/`, and redeploys the site. Nothing is rendered on a
-GPU — GitHub’s free runners are CPU-only, by design.
+The build downloads the official Blender portable build (cached between
+runs, SHA-256 verified), runs `blender/generate.py` headless, validates
+the GLB, uploads artifacts (GLB + `.blend` + metadata), and commits the
+model into `docs/models/`. Nothing is rendered on a GPU — GitHub’s free
+runners are CPU-only, by design.
 
 ---
 
@@ -102,7 +109,7 @@ Start with **Medium**; pick **High/Ultra** when you need close-up detail.
 ## How it works
 
 ```
-Browser (GitHub Pages, static, also installable PWA)
+App (Windows desktop shell / locally served browser shell)
   ├─ OFFLINE: three.js builds the model → pose sampling bakes the animation
   │            → GLTFExporter writes .glb → download + IndexedDB gallery
   ├─ IMPORT:   your own .glb/.gltf/.obj/.json files (picker / drag & drop)
@@ -116,16 +123,16 @@ GitHub Actions (ubuntu, free CPU runner)
   │     └─ procedural animation keyframes
   ├─ tools/validate_glb.py  (structure, skin, animation checks)
   ├─ upload artifacts (GLB, .blend, metadata, validation.json)
-  └─ tools/publish_model.py → docs/models/<id>/ + index.json → redeploy Pages
+  └─ tools/publish_model.py → docs/models/<id>/ + index.json (bundled gallery)
   ▼
-Gallery on the site: view the GLB in 3D (three.js) and download it
+Bundled gallery (ships in the desktop app): view the GLB in 3D and download it
 ```
 
-The core design rule: **the recipe is the contract**. The website, the JSON
+The core design rule: **the recipe is the contract**. The app, the JSON
 schema (`schema/recipe.schema.json`), the Python validator
 (`blender/recipes.py`) and the Blender generators all describe the same
-parameters, ranges and defaults. A recipe built on your phone produces the
-identical model on a desktop or in CI.
+parameters, ranges and defaults. A recipe built in the app produces the
+identical model via the headless CLI or in CI.
 
 Deeper rationale, component evaluations (MPFB2, Mixamo, paid generators,
 render engines…), measured budgets and pitfalls are documented in
@@ -137,17 +144,16 @@ render engines…), measured budgets and pitfalls are documented in
 
 You only need local tools if you want to iterate on the generators themselves.
 
-**Website preview**
+**App preview (local serving)**
 
 ```bash
-cd docs
-python3 -m http.server 8000   # then open http://localhost:8000
+python3 -m http.server 8000 --directory docs   # then open http://localhost:8000
 ```
 
 three.js is **vendored** under `docs/vendor/` (no CDN), and `docs/sw.js`
 caches the app shell — after the first load everything also works offline.
-Serve over `https://` (or localhost) for the service worker; plain `file://`
-still works for the offline build, minus the SW cache.
+Serve over `http://localhost` (or the desktop app) — ES modules and the
+service worker do not run from plain `file://`.
 
 **Generate a model**
 
@@ -254,7 +260,7 @@ desktop shell is Windows-only). Details: `docs/PIPELINE.md`
 ## Repository layout
 
 ```
-docs/                  GitHub Pages site (no build step)
+docs/                  app shell (staged into the desktop app; serve locally for dev)
   index.html           single-page app shell
   css/styles.css       responsive studio UI (mobile tabs / desktop grid)
   js/params.js         parameter definitions (mirror of blender/recipes.py)
@@ -275,7 +281,7 @@ schema/                recipe.schema.json (generated from recipes.py)
 examples/              ready-made recipes
 requests/              drop a recipe here (latest.json) to trigger a build by push
 tests/                 unit tests (recipes, GLB validator, publisher, schema/web sync, agent CLI)
-.github/workflows/     generate.yml · pages.yml · ci.yml
+.github/workflows/     generate.yml · ci.yml · desktop.yml · headless.yml · release.yml · photoreal.yml
 ```
 
 ---
@@ -286,9 +292,9 @@ tests/                 unit tests (recipes, GLB validator, publisher, schema/web
 |---|---|---|
 | Blender 4.5 LTS (runner download) | GPLv3 | Headless modelling, rigging, animation, glTF export |
 | three.js (vendored in `docs/vendor/`) | MIT | Browser preview, offline GLB export, gallery viewer |
-| This repository’s code | MIT | Generators, workflows, website |
+| This repository’s code | MIT | Generators, workflows, desktop app |
 | Generated GLB models | Yours to use freely (CC0-style) | Produced from procedural code + your parameters |
-| GitHub Actions / Pages | GitHub free tier (public repos) | CI builds + static hosting |
+| GitHub Actions | GitHub free tier (public repos) | CI builds + release binaries (no hosting — §10.44) |
 
 Deliberately **not** used: paid model generators (per-model API fees),
 Mixamo (account-bound, no-redistribution terms), GPU render farms. The
@@ -301,9 +307,9 @@ runtime dependency, so builds stay reproducible and asset-free.
 
 ## Security notes
 
-- The site is static: it has **no server**. Builds are started either by your
-  own fine-grained token (stored only in your browser’s `localStorage`,
-  scoped to this single repository) or by you pushing a recipe file.
+- The app has **no server of its own**. Builds are started either by your
+  own fine-grained token (stored only in the app’s local storage, scoped
+  to this single repository) or by you pushing a recipe file.
 - Never commit a token. `.gitignore` blocks token-like files; CI publishes
   models with the built-in `GITHUB_TOKEN` only.
 - Recipes are validated and clamped server-side (in Blender) against the
@@ -335,15 +341,17 @@ runtime dependency, so builds stay reproducible and asset-free.
 
 ## Troubleshooting
 
-- **`generate.yml` not found (404) when dispatching** — the site must be
-  served from the same repo that contains `.github/workflows/generate.yml`,
-  and the workflow must exist on `main`. Check owner/repo in the token panel.
+- **`generate.yml` not found (404) when dispatching** — owner/repo in the
+  token panel must point at the repo that contains
+  `.github/workflows/generate.yml`, and the workflow must exist on `main`.
 - **401/403 on build** — recreate the fine-grained token with *Actions
   (read/write)* + *Contents (read/write)* for this repo only.
-- **Site shows a 404 after first deploy** — Settings → Pages → Source must be
-  **GitHub Actions**, then run the *Deploy website* workflow once.
-- **Model missing from the gallery** — ensure “Publish” was on, wait for the
-  run’s *deploy-pages* job, then press *Refresh gallery*.
+- **Model missing from the bundled gallery** — published models land in
+  `docs/models/` in the repo; already-installed desktop apps pick them up
+  with the next release/build (then press *Refresh gallery*).
+- **Blank app when serving `docs/` locally** — serve over HTTP
+  (`python3 -m http.server --directory docs`), not `file://` (ES modules
+  and the service worker require http). The desktop app needs no server.
 - **Blender download fails** — the workflow verifies the official
   `download.blender.org` checksum; a changed/missing patch version fails
   loudly. Pick a released version in the workflow’s `blender_version` input
@@ -351,12 +359,20 @@ runtime dependency, so builds stay reproducible and asset-free.
 
 ## Roadmap
 
+- ~~GitHub Pages hosting~~ — dropped (§10.44): ModelForge is a Windows
+  desktop app (Tauri) + Linux/Windows headless CLI, distributed via
+  GitHub Releases. No hosted deployment; gallery updates ship with
+  releases/builds.
+- Regular releases bundling fresh gallery content + final artwork
+  (next: v0.1.1 with final icons and fixes from the §10.43 beta test).
+- Code signing for the Windows installer (currently unsigned →
+  SmartScreen warning) and, later, in-app update checks.
 - Optional MPFB2 backend for photoreal parametric humans (same recipe interface).
-- ~~Draco-compressed GLB option~~ — done: opt-in checkbox for Blender builds; vendored decoder in the web viewer (offline-capable).
+- ~~Draco-compressed GLB option~~ — done: opt-in checkbox for Blender builds; vendored decoder in the viewer (offline-capable).
 - ~~One-click multi-preset builds (Low+Medium+High in a single run).~~ — done: `presets` input on `generate.yml` builds + publishes all variants in one run (§10.38).
 - Forward-moving walk/run variants with root motion; more creature types.
 - Optional in-CI preview renders via software rasterisation.
-- Headless CLI for scripts/AI agents (no GPU, no browser): `tools/agent_generate.py` — done (see *Headless mode* below).
+- Headless CLI for scripts/AI agents (no GPU, no browser): `tools/agent_generate.py` — done (see *Headless mode* below). A Linux GUI shell is explicitly not planned — Linux users get the full generator surface via the CLI.
 
 ## Contributing
 
