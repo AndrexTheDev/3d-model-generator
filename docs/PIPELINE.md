@@ -1258,3 +1258,28 @@ dated historical sections (§2/§10.x evaluations) and in this decision
 record. Next systematic step after this cleanup: cut **v0.1.1** so the
 final icons (§10.42) and the §10.43 beta fixes ship in the published
 Windows installer and headless binaries.
+
+### 10.45 Release v0.1.1 published — final icons + beta fixes (2026-12-30)
+
+The next systematic step named in §10.44 is done: `release.yml` run
+53301894957 on `main` (3e1f642, after PR #18) built all three binaries
+successfully (version stamping, desktop, headless Linux+Windows with
+bundle smoke, release job) and created draft release 507635606, which
+was verified via the API and published:
+https://github.com/AndrexTheDev/3d-model-generator/releases/tag/v0.1.1
+
+Assets (all `uploaded`, correct non-doubled names):
+
+- `modelforge-0.1.1-windows-setup.exe` (196,806,929 bytes) — now carries
+  the **final branded icons** (§10.42), the §10.43 beta fixes (preview
+  hair, escaping, SW v8) and the §10.44 desktop-first app text, with
+  the bundled gallery at 38 models;
+- `modelforge-0.1.1-linux-x64` (18,880,440 bytes) — headless CLI
+  including the strict `--set` validation (F1);
+- `modelforge-0.1.1-windows-x64.exe` (8,791,404 bytes).
+
+This supersedes the §10.42 note that v0.1.0's installer still carried
+placeholder icons. Release notes are desktop-first (no Pages mention).
+Remaining distribution items: code signing for the installer
+(SmartScreen warning until then) and gallery-car regeneration for the
+F4 wheel-clip merge on next publish of those models.

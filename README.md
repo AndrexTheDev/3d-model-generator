@@ -252,7 +252,7 @@ NSIS installer with `npm ci && npm run tauri build` inside `desktop/`
 (CI: `.github/workflows/desktop.yml` on `windows-latest`). Linux
 users use the standalone headless CLI above instead (by decision, the
 desktop shell is Windows-only). Details: `docs/PIPELINE.md`
-§10.39–10.43 and `desktop/README.md`. Binaries for every release
+§10.39–10.45 and `desktop/README.md`. Binaries for every release
 (Windows installer + Linux/Windows headless CLI) are attached on the
 [GitHub Releases page](https://github.com/AndrexTheDev/3d-model-generator/releases)
 — or build your own with `.github/workflows/release.yml`.
@@ -326,7 +326,7 @@ runtime dependency, so builds stay reproducible and asset-free.
 - Characters are *stylised-realistic* (smooth subdivided forms, PBR
   textures), not photoreal scanned humans. For photoreal parametric humans,
   the experimental MPFB2 pipeline (`Generate photoreal human` workflow,
-  `docs/PIPELINE.md` §10.9–10.43) produces a dressed, rigged MakeHuman
+  `docs/PIPELINE.md` §10.9–10.45) produces a dressed, rigged MakeHuman
   character (official CC0 assets) with baked idle/walk/run/jump/wave/sit/
   dance/talk clips, optional root motion, and facial-expression morph
   targets (smile/sad/angry/surprised; optional ARKit faceunits01 pack
@@ -363,8 +363,9 @@ runtime dependency, so builds stay reproducible and asset-free.
   desktop app (Tauri) + Linux/Windows headless CLI, distributed via
   GitHub Releases. No hosted deployment; gallery updates ship with
   releases/builds.
-- Regular releases bundling fresh gallery content + final artwork
-  (next: v0.1.1 with final icons and fixes from the §10.43 beta test).
+- ~~Regular release with final artwork~~ — done: **v0.1.1** published
+  (§10.45) with final icons, §10.43 beta fixes and a 38-model gallery.
+  Further releases bundle fresh gallery content the same way.
 - Code signing for the Windows installer (currently unsigned →
   SmartScreen warning) and, later, in-app update checks.
 - Optional MPFB2 backend for photoreal parametric humans (same recipe interface).
