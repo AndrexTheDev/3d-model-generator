@@ -604,7 +604,7 @@ function renderSaved() {
     li.className = "saved-item";
     const nameBox = document.createElement("div");
     nameBox.className = "saved-name";
-    nameBox.innerHTML = `<strong>${escapeHtml(item.recipe.name)}</strong><span>${GENERATORS[item.recipe.generator]?.label || item.recipe.generator} · ${item.recipe.preset} · seed ${item.recipe.seed}</span>`;
+    nameBox.innerHTML = `<strong>${escapeHtml(item.recipe.name)}</strong><span>${escapeHtml(GENERATORS[item.recipe.generator]?.label || item.recipe.generator)} · ${escapeHtml(item.recipe.preset)} · seed ${escapeHtml(String(item.recipe.seed ?? ""))}</span>`;
     const loadBtn = document.createElement("button");
     loadBtn.type = "button"; loadBtn.className = "btn small"; loadBtn.textContent = "Load";
     loadBtn.addEventListener("click", () => applyRecipe(item.recipe));
@@ -740,7 +740,7 @@ async function renderLocalGallery() {
     const card = document.createElement("article");
     card.className = "model-card";
     card.innerHTML = `
-      ${item.thumb ? `<img class="card-thumb" src="${item.thumb}" alt="" loading="lazy">` : ""}
+      ${item.thumb ? `<img class="card-thumb" src="${escapeHtml(item.thumb)}" alt="" loading="lazy">` : ""}
       <div class="model-card-top">
         <span class="model-card-icon">${icon("cube", 22)}</span>
         <h3>${escapeHtml(item.name)}</h3>

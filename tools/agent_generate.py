@@ -396,7 +396,22 @@ def main(argv=None):
         or profile.get("preset") or "medium"
     base_seed = args.seed if args.seed is not None else (base_recipe or {}).get("seed", 42)
     base_params = dict((base_recipe or {}).get("params", {}))
-    explicit_params = parse_set_items(args.set, args.params_json)
+    try:
+        explicit_params = parse_set_items(args.set, args.params_json)
+    except (ValueError, json.JSONDecodeError) as exc:
+        payload = {"status": "invalid_arguments", "environment": env,
+                   "error": f"invalid --set/--params-json: {exc}", "results": []}
+        print(json.dumps(payload, indent=2))
+        return 1
+    # Explicit CLI params are programmer intent: validate strictly instead
+    # of letting normalize_recipe silently clamp/fall back (beta F1/§10.43).
+    param_errors = recipes_mod.explicit_param_errors(generator, explicit_params)
+    if param_errors:
+        payload = {"status": "invalid_arguments", "environment": env,
+                   "error": "; ".join(param_errors), "errors": param_errors,
+                   "results": []}
+        print(json.dumps(payload, indent=2))
+        return 1
     base_clip = args.animation or (base_recipe or {}).get("animation", {}).get("clip") \
         or profile.get("animation") or base_params.get("animation") or "idle"
     draco = bool(args.draco or profile.get("draco", False)

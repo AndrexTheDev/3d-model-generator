@@ -21,6 +21,7 @@ and Blender::
 from __future__ import annotations
 
 import copy
+import math
 import re
 import secrets
 
@@ -232,6 +233,8 @@ def _clamp_value(spec, value, default):
             value = float(value)
         except (TypeError, ValueError):
             value = spec_default
+        if isinstance(value, float) and math.isnan(value):
+            value = spec_default
         return max(lo, min(hi, value))
     if kind == "int":
         try:
@@ -328,6 +331,57 @@ def normalize_recipe(raw):
         "animation": {"clip": clip, "fps": fps},
         "params": params,
     }
+
+
+def explicit_param_errors(generator, params):
+    """Strict validation for *explicit* user params (CLI ``--set`` /
+    ``--params-json``), as opposed to untrusted recipe files which
+    ``normalize_recipe`` deliberately repairs by clamping/falling back.
+
+    Returns a list of human-readable error strings (empty when valid).
+    Unknown keys, invalid enum values, wrong types, non-finite numbers,
+    out-of-range numbers and malformed colors are all reported, so a
+    typo in a script fails loudly instead of silently building the
+    default model (beta-test finding F1, PIPELINE §10.43).
+    """
+    errors = []
+    specs = PARAM_SPECS.get(generator)
+    if specs is None:
+        return [f"unknown generator {generator!r}"]
+    if not isinstance(params, dict):
+        return [f"params must be an object, got {type(params).__name__}"]
+    for name, value in params.items():
+        spec = specs.get(name)
+        if spec is None:
+            valid = ", ".join(sorted(specs))
+            errors.append(
+                f"unknown parameter {name!r} for generator {generator!r} (valid: {valid})"
+            )
+            continue
+        kind, lo, hi, _default = spec
+        if kind == "enum":
+            if value not in lo:
+                errors.append(
+                    f"parameter {name!r} must be one of {list(lo)}, got {value!r}"
+                )
+        elif kind in ("float", "int"):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                errors.append(f"parameter {name!r} must be a number, got {value!r}")
+            elif not math.isfinite(value):
+                errors.append(f"parameter {name!r} must be finite, got {value!r}")
+            elif not (lo <= value <= hi):
+                errors.append(
+                    f"parameter {name!r}={value!r} is outside the valid range [{lo}, {hi}]"
+                )
+        elif kind == "bool":
+            if not isinstance(value, bool) and value not in (0, 1):
+                errors.append(f"parameter {name!r} must be true or false, got {value!r}")
+        elif kind == "color":
+            if not (isinstance(value, str) and _HEX_RE.match(value.strip())):
+                errors.append(
+                    f"parameter {name!r} must be a #rrggbb color, got {value!r}"
+                )
+    return errors
 
 
 def preset_config(preset):

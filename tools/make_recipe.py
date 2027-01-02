@@ -66,6 +66,13 @@ def main(argv=None):
     if args.animation:
         params["animation"] = args.animation
 
+    # Explicit CLI params are validated strictly (unknown keys, bad enum
+    # values, out-of-range numbers fail here instead of being silently
+    # clamped/fallen back by normalize_recipe — beta finding F1/§10.43).
+    param_errors = recipes.explicit_param_errors(args.generator, params)
+    if param_errors:
+        parser.error("; ".join(param_errors))
+
     raw = {
         "schema_version": recipes.SCHEMA_VERSION,
         "name": args.name,

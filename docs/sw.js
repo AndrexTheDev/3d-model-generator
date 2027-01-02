@@ -1,7 +1,7 @@
 // ModelForge 3D service worker — makes the whole app work offline after
 // the first visit. The app shell and the vendored three.js engine are
 // precached; everything else same-origin is stale-while-revalidate.
-const CACHE = "modelforge-v7";
+const CACHE = "modelforge-v8"; // bumped for the §10.43 beta fixes (preview hair, escaping)
 const ASSETS = [
   "./",
   "index.html",
